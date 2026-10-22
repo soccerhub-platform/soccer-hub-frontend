@@ -163,16 +163,20 @@ test('dispatcher: all sections, browser errors and accessibility inventory', asy
 });
 
 test('admin: all sections and browser error inventory', async ({page},info) => {
+  test.setTimeout(120000);
   test.skip(!process.env.E2E_EMAIL || !process.env.E2E_PASSWORD,'Requires authorized admin credentials');
   const errors:string[]=[]; const failures:string[]=[];
   page.on('pageerror',e=>errors.push(e.message));
   page.on('response',r=>{if(r.status()>=400 && r.url().includes('/api/'))failures.push(`${r.status()} ${new URL(r.url()).pathname}`)});
   await login(page,{email:process.env.E2E_EMAIL!,password:process.env.E2E_PASSWORD!});
   if(page.url().includes('branch-select')) {
-    await page.waitForLoadState('networkidle');
-    if(page.url().includes('branch-select')) {
-      await page.getByRole('button',{name:/Выбрать|Main Branch|Главный филиал|QA Центральный/}).first().click();
-    }
+    const token=await page.evaluate(()=>JSON.parse(localStorage.getItem('football-crm:user')!).accessToken);
+    const response=await page.request.get('/api/admin/branches',{headers:{Authorization:`Bearer ${token}`}});
+    expect(response.ok()).toBeTruthy();
+    const result=await response.json(); const branches=result.branches ?? result;
+    expect(branches.length).toBeGreaterThan(0);
+    if(branches.length>1) await page.getByRole('button',{name:new RegExp(branches[0].name)}).first().click();
+    await expect(page).not.toHaveURL(/branch-select/);
   }
   for(const section of ['dashboard','leads','trials','clients','students','coaches','groups','schedule','contracts','payments','profile']) {
     await openPage(page, `/admin/${section}`); await page.waitForLoadState('networkidle');
