@@ -105,7 +105,7 @@ test('dispatcher: temporary administrator lifecycle through the UI',async({page}
     adminId=admins.admins.find((a:{email:string})=>a.email===email).id;
     await page.getByRole('button',{name:'Готово',exact:true}).click();
     const auth=await page.request.post('/api/auth/login',{data:{email,password}}); expect(auth.ok()).toBeTruthy();
-    const open=async()=>{await page.getByLabel('Поиск администраторов',{exact:true}).fill(email);await page.getByRole('button',{name:'Подробнее',exact:true}).click()};
+    const open=async()=>{await page.locator('#app-startup').waitFor({state:'detached'});await page.getByLabel('Поиск администраторов',{exact:true}).fill(email);await expect(page.getByRole('button',{name:'Подробнее',exact:true})).toHaveCount(1);await page.getByRole('button',{name:'Подробнее',exact:true}).click()};
     await open(); await page.getByRole('button',{name:'Редактировать',exact:true}).click();
     await page.getByLabel('Телефон',{exact:true}).fill('+77771234567');
     await page.getByRole('button',{name:'Сохранить',exact:true}).click();
