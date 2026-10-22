@@ -1,9 +1,11 @@
+import { settledAudit, openPage } from "./motion.helpers";
 import { test, expect, Page, TestInfo } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { businessDate } from "../src/shared/business-time";
 
 async function signIn(page:Page) {
   if(!process.env.E2E_EMAIL || !process.env.E2E_PASSWORD) throw new Error("Local test credentials required");
-  await page.goto("/login");
+  await openPage(page, "/login");
   await page.getByLabel("Email",{exact:true}).fill(process.env.E2E_EMAIL);
   await page.getByLabel("Пароль",{exact:true}).fill(process.env.E2E_PASSWORD);
   const authResponse=page.waitForResponse(r=>r.url().endsWith("/auth/login") && r.request().method()==="POST");
@@ -19,7 +21,7 @@ async function signIn(page:Page) {
   await page.waitForURL(/\/admin\/dashboard/);
 }
 async function audit(page:Page,info:TestInfo,name:string) {
-  const result=await new AxeBuilder({page}).withTags(["wcag2a","wcag2aa","wcag21aa"]).analyze();
+  const result=await settledAudit(page, () => new AxeBuilder({page}).withTags(["wcag2a","wcag2aa","wcag21aa"]).analyze());
   expect(result.violations.map(v=>({id:v.id,targets:v.nodes.map(n=>n.target)}))).toEqual([]);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
   await page.screenshot({path:info.outputPath(`${name}.png`),fullPage:true});
@@ -52,7 +54,7 @@ test("calendar actions: inspector, reschedule validation, retry, cancel and fres
     f.set({status:"CANCELLED",effectiveStatus:"CANCELLED",cancelReason:"Тренер недоступен",capabilities:{canCancel:false,canReschedule:false,canSubstituteCoach:false,canOpenAttendance:false}});
     await route.fulfill({json:f.get()});
   });
-  await page.goto("/admin/schedule?view=agenda&date=2026-09-12");
+  await openPage(page, "/admin/schedule?view=agenda&date=2026-09-12");
   await page.getByRole("button",{name:/^Без площадки /}).click();
   await expect(page).toHaveURL(/place=none/);
   await page.getByRole("button",{name:/^Требуют закрытия /}).click();
@@ -94,7 +96,7 @@ test("calendar actions: inspector, reschedule validation, retry, cancel and fres
   await page.getByRole("button",{name:"Отменить занятие",exact:true}).click();
   await page.getByRole("dialog").last().getByRole("button",{name:"Отменить занятие",exact:true}).click();
   await expect(page.getByRole("heading",{name:"Отменить занятие",exact:true})).toHaveCount(0);
-  await page.goto("/admin/schedule?date=2026-09-12&status=CANCELLED");
+  await openPage(page, "/admin/schedule?date=2026-09-12&status=CANCELLED");
   await page.getByRole("button",{name:/Посмотреть Tangy/}).click();
   await expect(page.getByText("Причина отмены: Тренер недоступен")).toBeVisible();
   await expect(page.getByRole("button",{name:"Перенести занятие",exact:true})).toHaveCount(0);
@@ -115,7 +117,7 @@ test("calendar creation: one date, required fields, conflicts, retry and payload
     if(fail) await route.fulfill({status:503,json:{message:"Не удалось сохранить. Повторите попытку."}});
     else await route.fulfill({status:204});
   });
-  await page.goto("/admin/schedule?date=2026-09-12");
+  await openPage(page, "/admin/schedule?date=2026-09-12");
   await page.getByRole("button",{name:"Добавить занятие",exact:true}).click();
   const dialog=page.getByRole("dialog");
   await dialog.getByRole("button",{name:"Добавить занятие",exact:true}).click();
@@ -142,7 +144,7 @@ test("calendar creation: one date, required fields, conflicts, retry and payload
 test("group schedule: real periods, month navigation and responsive modal without writes",async({page},info)=>{
   await signIn(page);
   const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));
-  await page.goto("/admin/schedule?view=week&date=2026-09-12");
+  await openPage(page, `/admin/schedule?view=week&date=${businessDate()}`);
   await expect(page.locator("[data-session-id]").first()).toBeVisible();
   if(info.project.name==="desktop") {
     const planned=page.locator('[data-session-id] button[data-status="PLANNED"]');
@@ -184,7 +186,7 @@ test("group schedule: real periods, month navigation and responsive modal withou
 test("week overlap chooser keeps all sessions reachable without stretching the week",async({page},info)=>{
   await signIn(page);const f=await fixture(page);
   await page.route("**/api/admin/groups/*/sessions?*",route=>route.fulfill({json:{groupId:gid,items:[f.get(),{...f.get(),id:"overlap",startsAt:"2026-09-12T20:30:00",endsAt:"2026-09-12T21:30:00",coaches:[{id:"coach2",fullName:"QA Второй тренер",role:"MAIN"}]}]}}));
-  await page.goto("/admin/schedule?view=week&date=2026-09-12");
+  await openPage(page, "/admin/schedule?view=week&date=2026-09-12");
   await page.getByRole("button",{name:"20:00 · Одновременные занятия: 2",exact:true}).click();
   await expect(page.locator('[data-session-id="overlap"]')).toBeVisible();
   await expect(page.locator('[data-session-id="qa-session"]')).toBeVisible();

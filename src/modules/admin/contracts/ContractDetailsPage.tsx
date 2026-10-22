@@ -26,6 +26,7 @@ import type {
 
 import {businessLocalDateTime,sessionTimestamp} from "../../../shared/business-time";
 import FollowUpPanel from "../operations/FollowUpPanel";
+import ContractInvoicesPanel from "../payments/ContractInvoicesPanel";
 const sections = [
   {key:"follow-up",label:"Сопровождение"},
   { key: "overview", label: "Обзор" },
@@ -194,9 +195,12 @@ const ContractDetailsPage: React.FC = () => {
       ) : null}
 
       {activeSection === "payments" ? (
+        <div className="flex flex-col gap-4">
+        <ContractInvoicesPanel contract={contract} onPaymentConfirmed={() => { void load(); void loadPayments(); }} />
         <SectionCard title="Платежи" description="Проведённые операции не редактируются; исправления оформляются отменой или новой операцией.">
           {paymentsLoading ? <LoadingState label="Загрузка платежей..." /> : paymentsError ? <ErrorState title="Платежи недоступны" message={paymentsError} onRetry={() => void loadPayments()} /> : payments.length ? <div className="divide-y divide-slate-100">{payments.map((payment) => <div key={payment.id} className="grid gap-2 py-4 sm:grid-cols-[1fr_160px_160px] sm:items-center"><div><div className="ui-section-title">{money(payment.amount, payment.currency)}</div><div className="mt-1 text-xs text-slate-500">{payment.comment || "Без комментария"}</div></div><div className="text-sm text-slate-700">{payment.method}</div><div className="text-sm text-slate-500">{dateTime(payment.paidAt)}</div></div>)}</div> : <EmptyState title="Платежей пока нет" description="Добавьте первую оплату из действий договора." />}
         </SectionCard>
+        </div>
       ) : null}
 
       {activeSection === "history" ? (

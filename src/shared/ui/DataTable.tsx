@@ -5,8 +5,7 @@ import {
   useReactTable,
   type ColumnDef,
 } from "@tanstack/react-table";
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import Button from "./Button";
+import TablePagination from "./TablePagination";
 import {
   InteractiveTableRow,
   Table,
@@ -22,6 +21,8 @@ type DataTablePagination = {
   pageIndex: number;
   totalPages: number;
   totalElements?: number;
+  pageSize?: number;
+  pageSizeControl?: React.ReactNode;
   onPageChange: (page: number) => void;
 };
 
@@ -56,7 +57,7 @@ const DataTable = <TData, TValue>({
   const rows = table.getRowModel().rows;
 
   return (
-    <section className={cn("overflow-hidden rounded-2xl border border-black/8 bg-white", className)}>
+    <section className={cn("overflow-hidden rounded-xl border border-border bg-background", className)}>
       <Table className={tableClassName}>
         <TableHeader>
           {table.getHeaderGroups().map((headerGroup) => (
@@ -92,36 +93,12 @@ const DataTable = <TData, TValue>({
         </TableBody>
       </Table>
 
-      {pagination ? (
-        <div className="flex flex-col gap-3 border-t border-black/8 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-          <span className="text-xs text-slate-500">
-            Страница {pagination.pageIndex + 1} из {Math.max(pagination.totalPages, 1)}
-            {typeof pagination.totalElements === "number" ? ` · ${pagination.totalElements} записей` : ""}
-          </span>
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              disabled={pagination.pageIndex <= 0}
-              onClick={() => pagination.onPageChange(pagination.pageIndex - 1)}
-              aria-label="Предыдущая страница"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              disabled={pagination.pageIndex + 1 >= pagination.totalPages}
-              onClick={() => pagination.onPageChange(pagination.pageIndex + 1)}
-              aria-label="Следующая страница"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </Button>
-          </div>
-        </div>
-      ) : null}
+      {pagination && <TablePagination page={pagination.pageIndex} totalPages={pagination.totalPages}
+        total={pagination.totalElements} pageSize={pagination.pageSize} onChange={pagination.onPageChange}
+        previousLabel="Предыдущая страница" nextLabel="Следующая страница">
+        {pagination.pageSizeControl}
+      </TablePagination>}
+
     </section>
   );
 };

@@ -1,5 +1,5 @@
 import EmployeeCard from "./EmployeeCard";
-import { SearchInput, toolbarClass, paginationClass, MetricCard, PageShell, SectionCard } from "../ui/DispatcherPresentation";
+import { SearchInput, toolbarClass, paginationClass, SummaryStrip, MetricCard, PageShell, SectionCard } from "../ui/DispatcherPresentation";
 import React, { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
@@ -35,12 +35,12 @@ export default function CoachesPage({categoryTabs}: {categoryTabs?: React.ReactN
  const mutate=async(action:()=>Promise<unknown>,done:()=>void)=>{if(pending)return;setPending(true);try {await action();done();await refresh();}catch(reason){toast.error(getApiErrorMessage(reason));}finally{setPending(false);}};
  const assign=async(id:string,add:boolean)=>{if(!selected)return;await mutate(()=>add?apiClient.put(`/dispatcher/coach/${selected.profile.id}/branches/${id}`):apiClient.delete(`/dispatcher/coach/${selected.profile.id}/branches/${id}`),()=>{setSelected(null);setAssignment("");toast.success("Назначение обновлено");});};
  return <PageShell><PageHeader title={categoryTabs?"Сотрудники":"Тренеры"} description="Управляйте командой, доступом и назначениями в филиалы." actions={<Button disabled={!ready || !branches.some(b=>b.active)} onClick={()=>openEditor()}><Plus data-icon="inline-start" />Добавить тренера</Button>} />
-  <section aria-label="Тренеры в выбранной области" className="grid grid-cols-2 divide-x divide-border overflow-hidden rounded-xl border border-border bg-background lg:grid-cols-4">
+  <SummaryStrip label="Тренеры в выбранной области">
     <MetricCard title="Тренеры" value={query.data?.totalElements || 0} loading={!ready || query.isLoading || query.isError} note="С учётом области и поиска" />
     <MetricCard title="На странице" value={query.data?.content.length || 0} loading={!ready || query.isLoading || query.isError} note="С учётом поиска" />
     <MetricCard title="Доступ активен" value={query.data?.content.filter(e=>e.profile.active).length || 0} loading={!ready || query.isLoading || query.isError} note="На текущей странице" />
     <MetricCard title="Без филиала" value={query.data?.content.filter(e=>!e.branchIds.length).length || 0} loading={!ready || query.isLoading || query.isError} note="На текущей странице" tone={query.data?.content.some(e=>!e.branchIds.length)?"warning":"neutral"} />
-  </section>
+  </SummaryStrip>
   <SectionCard flush>
     {categoryTabs}
     <div className={toolbarClass}>

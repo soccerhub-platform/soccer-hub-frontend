@@ -1,3 +1,4 @@
+import TablePagination from "../../../shared/ui/TablePagination";
 import { SummaryStrip, Registry, MetricCard, PageHeader, PageShell, SectionCard } from "../AdminPresentation";
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -506,8 +507,6 @@ const CoachesPage: React.FC = () => {
   const totalPages = overview.coaches.totalPages ?? 0;
   const currentPage = overview.coaches.number ?? page;
   const currentPageSize = overview.coaches.size ?? pageSize;
-  const pageStart = totalElements === 0 ? 0 : currentPage * currentPageSize + 1;
-  const pageEnd = Math.min(totalElements, currentPage * currentPageSize + coaches.length);
   const advancedFilterCount = advancedFilters.accountStatuses.length + advancedFilters.workStatuses.length + Number(Boolean(advancedFilters.groupFilter)) + Number(Boolean(advancedFilters.workloadStatus)) + Number(Boolean(advancedFilters.reportStatus)) + Number(Boolean(advancedFilters.hasSessionToday));
   const hasActiveFilters = filter !== "ALL" || advancedFilterCount > 0 || search.trim().length > 0;
   const sortValue = sort.key ? `${sort.key}:${sort.direction}` : "lastName:asc";
@@ -731,7 +730,7 @@ const CoachesPage: React.FC = () => {
         />
       ) : (
         <div>
-          <div className="overflow-x-auto border-y border-border">
+          <div className="overflow-x-auto">
             <Table className="min-w-[1080px]">
               <TableHeader><TableRow className="hover:bg-transparent">
                 <TableHead><SortableHeader label="Тренер" sortKey="lastName" currentSort={sort} onSort={changeSort} /></TableHead>
@@ -761,34 +760,9 @@ const CoachesPage: React.FC = () => {
               </TableBody>
             </Table>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs text-muted-foreground">
-            <div>
-              Показано {pageStart}-{pageEnd} из {totalElements} тренеров
-            </div>
-            <div className="flex items-center gap-3"><label className="flex items-center gap-2">На странице:<NativeSelect aria-label="Количество тренеров на странице" className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-slate-700 outline-hidden focus:border-admin-600" value={pageSize} onChange={(event) => changePageSize(Number(event.target.value))}>{pageSizeOptions.map((value) => <option key={value} value={value}>{value}</option>)}</NativeSelect></label><div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setPage((value) => Math.max(0, value - 1))}
-                className="flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:border-slate-300 disabled:text-slate-300"
-                disabled={overview.coaches.first}
-              >
-                ‹
-              </button>
-              <div className="flex h-8 min-w-8 items-center justify-center rounded-xl bg-admin-600 px-3 text-sm font-semibold text-white">
-                {currentPage + 1}
-              </div>
-              <span className="text-xs text-slate-700">из {Math.max(1, totalPages)}</span>
-              <button
-                type="button"
-                onClick={() => setPage((value) => value + 1)}
-                className="flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:border-slate-300 disabled:text-slate-300"
-                disabled={overview.coaches.last || totalPages <= 1}
-              >
-                ›
-              </button>
-              </div>
-            </div>
-          </div>
+          <TablePagination page={currentPage} totalPages={totalPages} total={totalElements} pageSize={currentPageSize} pending={loading} onChange={setPage}>
+            <label className="flex items-center gap-2">На странице:<NativeSelect aria-label="Количество тренеров на странице" className="w-20" value={pageSize} onChange={(event) => changePageSize(Number(event.target.value))}>{pageSizeOptions.map((value) => <option key={value} value={value}>{value}</option>)}</NativeSelect></label>
+          </TablePagination>
         </div>
       )}
 

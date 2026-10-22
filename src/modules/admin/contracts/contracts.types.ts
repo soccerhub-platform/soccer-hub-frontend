@@ -129,6 +129,9 @@ export interface ContractPaymentSummary {
 }
 
 export interface ContractPaymentItem {
+  source?: "MANUAL" | "KASPI_GATEWAY";
+  invoiceId?: string | null;
+  providerAttemptId?: string | null;
   id: string;
   contractId: string;
   contractNumber?: string | null;

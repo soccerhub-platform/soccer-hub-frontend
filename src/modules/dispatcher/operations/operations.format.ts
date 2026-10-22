@@ -12,3 +12,5 @@ export const isOverdue=(value?:string|null)=>Boolean(value && sessionTimestamp(v
 export const OUTCOMES:Record<string,string>={REACHED:"Связались",NO_ANSWER:"Нет ответа",FOLLOW_UP:"Повторный контакт",WRONG_NUMBER:"Неверный номер",PAYMENT_PROMISED:"Обещана оплата"};
 export const TRIAL_LABELS:Record<string,string>={SCHEDULED:"Запланирована",CANCELED:"Отменена",COMPLETED:"Завершена",UNMARKED:"Не отмечено",ATTENDED:"Посетил",NO_SHOW:"Не пришёл",PENDING:"Ожидает результата",INTERESTED:"Заинтересован",FOLLOW_UP:"Повторный контакт",NOT_INTERESTED:"Отказ",CONVERTED:"Заключён договор",CALL:"Позвонить",MESSAGE:"Написать",SEND_OFFER:"Отправить предложение",WAIT_FOR_DECISION:"Уточнить решение",REVIEW_RECOMMENDATION:"Обработать рекомендацию тренера",OTHER:"Другое"};
 export const PRIORITIES:Record<string,string>={NORMAL:"Обычный",HIGH:"Высокий",URGENT:"Срочный"};
+
+export const outcomeLabel = (outcome: string) => outcome === "PAYMENT_RECEIVED" ? "Оплата получена" : OUTCOMES[outcome] || outcome;

@@ -1,35 +1,62 @@
+import { MotionSection, MetricValue } from "../motion/WorkspaceMotion";
+import { motion, useReducedMotion } from "motion/react";
 import React from "react";
-import { ArrowUpRight, Search } from "lucide-react";
-import { MetricCard as SharedMetricCard, PageShell as SharedPageShell, SectionCard as SharedSectionCard } from "../ui";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/shadcn/input-group";
+import { ArrowUpRight } from "lucide-react";
+import * as UI from "../ui";
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "../ui/shadcn/Card";
 import { cn } from "../ui/utils";
+import "./workspace.css";
 
-export function PageShell({ className, ...props }: React.ComponentProps<typeof SharedPageShell>) {
-  return <SharedPageShell {...props} className={cn("min-w-0 max-w-[1540px] gap-3! sm:gap-5!", className)} />;
+/** Common presentation for staff workspaces; data and actions stay in each page. */
+export function PageShell({ className, ...props }: React.ComponentProps<typeof UI.PageShell>) {
+  return <UI.PageShell {...props} className={cn("staff-workspace admin-workspace min-w-0 max-w-[1540px] gap-3! sm:gap-5!", className)} />;
+}
+export function PageHeader({ className, ...props }: React.ComponentProps<typeof UI.PageHeader>) {
+  return <UI.PageHeader {...props} className={cn("admin-page-header", className)} />;
+}
+export function SectionCard({ title, description, icon, children, id, className, bodyClassName, flush = false }: React.ComponentProps<typeof UI.SectionCard> & { flush?: boolean }) {
+  const surfaceClass = className?.split(" ").filter(token => !/^p-[0-9]+$/.test(token)).join(" ");
+  const edgeToEdge = flush || (className?.split(" ").includes("p-0") && !bodyClassName);
+  return <MotionSection id={id} className={cn("admin-section min-w-0 overflow-hidden rounded-xl border border-border bg-background", surfaceClass)}><Card className="rounded-none border-0 bg-background">
+    {title && <CardHeader className="staff-section-heading flex flex-row items-start gap-2 border-b border-border px-4 py-3">
+      {icon && <span className="shrink-0 text-muted-foreground">{icon}</span>}
+      <div className="min-w-0"><CardTitle className="text-sm">{title}</CardTitle>{description && <CardDescription>{description}</CardDescription>}</div>
+    </CardHeader>}
+    <CardContent className={cn(edgeToEdge ? "p-0" : "p-4", bodyClassName)}>{children}</CardContent>
+  </Card></MotionSection>;
+}
+export function SummaryStrip({ children, columns = 4, label = "Сводка", description }: { children: React.ReactNode; columns?: number; label?: string; description?: string }) {
+  return <MotionSection className="admin-summary" aria-label={label}>
+    <div className="admin-summary-heading"><h2>{label}</h2>{description && <p>{description}</p>}</div>
+    <div className="admin-summary-grid" style={{ "--summary-columns": columns } as React.CSSProperties}>{children}</div>
+  </MotionSection>;
+}
+export function MetricCard({ title, value, note, delta, tone, loading, onClick, progress, className, variant }: React.ComponentProps<typeof UI.MetricCard>) {
+  const reduce = useReducedMotion();
+  const content = <><span className="admin-metric-label">{title}{onClick && <ArrowUpRight aria-hidden="true" className="size-3.5 shrink-0" />}</span>
+    <span className="admin-metric-value" data-attention={(tone === "danger" || tone === "warning") && (typeof value !== "number" || value > 0)}>{loading ? "—" : <MetricValue value={value} />}</span>
+    {(note || delta) && <span className="admin-metric-note">{delta}{delta && note ? " · " : ""}{note}</span>}
+    {progress !== undefined && <span className="admin-metric-progress" role="meter" aria-label={typeof title === "string" ? title : "Прогресс"} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.max(0, Math.min(100, progress))}><span style={{ width: `${Math.max(0, Math.min(100, progress))}%` }} /></span>}</>;
+  const styles = cn("admin-metric", variant === "compact" && "admin-metric-compact", className);
+  return onClick ? <motion.button type="button" className={styles} onClick={onClick} whileHover={reduce ? undefined : { y: -3 }} whileTap={reduce ? undefined : { scale: 0.98 }}>{content}</motion.button> : <div className={styles}>{content}</div>;
+}
+export function WorkspaceMetric({ label, ...props }: React.ComponentProps<typeof UI.WorkspaceMetric>) {
+  return <MetricCard {...props} title={label} />;
+}
+export function WorkspaceHeader({ className, ...props }: React.ComponentProps<typeof UI.WorkspaceHeader>) {
+  return <UI.WorkspaceHeader {...props} className={cn("admin-entity-header rounded-xl border-border p-4 sm:p-5", className)} />;
+}
+export function WorkspaceTabs({ className, ...props }: React.ComponentProps<typeof UI.WorkspaceTabs>) {
+  return <UI.WorkspaceTabs {...props} className={cn("admin-workspace-tabs bg-transparent", className)} />;
+}
+export function FilterBar({ className, ...props }: React.ComponentProps<typeof UI.FilterBar>) {
+  return <UI.FilterBar {...props} className={cn("admin-toolbar rounded-none border-0 border-b border-border p-4", className)} />;
+}
+export function Registry({ children, label }: { children: React.ReactNode; label: string }) {
+  return <MotionSection className="admin-register" aria-label={label}>{children}</MotionSection>;
 }
 
-export function SectionCard({ title, description, icon, children, className, bodyClassName, id, flush = false }: React.ComponentProps<typeof SharedSectionCard> & { flush?: boolean }) {
-  return <section id={id} className={cn("dispatcher-workspace min-w-0 overflow-hidden rounded-xl border border-border bg-background", className)}>
-    {title && <div className="flex items-start gap-2 border-b border-border px-4 py-3">
-      {icon && <span className="text-muted-foreground">{icon}</span>}
-      <div><h2 className="text-xs font-semibold text-foreground">{title}</h2>{description && <p className="mt-1 text-xs leading-5 text-muted-foreground">{description}</p>}</div>
-    </div>}
-    <div className={cn(!flush && "p-4", "[&_thead]:bg-muted/30 [&_th]:text-[11px] [&_th]:font-medium [&_th]:normal-case [&_th]:tracking-normal [&_th]:text-muted-foreground [&_td]:py-3 [&_td]:text-xs", bodyClassName)}>{children}</div>
-  </section>;
-}
-
-export function MetricCard({ title, value, note, delta, tone, loading, onClick, className }: React.ComponentProps<typeof SharedMetricCard>) {
-  const content = <><span className="flex items-center justify-between gap-2 text-xs text-muted-foreground"><span>{title}</span>{onClick && <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />}</span>
-    <span className={cn("mt-2 block text-3xl font-semibold tracking-tight tabular-nums", tone === "warning" || tone === "danger" ? "text-destructive" : "text-foreground")}>{loading ? "—" : value}</span>
-    {(note || delta) && <span className="mt-1 block text-[11px] leading-5 text-muted-foreground">{delta}{delta && note ? " · " : ""}{note}</span>}</>;
-  const styles = cn("min-w-0 bg-background p-4 text-left sm:px-5", onClick && "transition hover:bg-muted/30 focus-visible:outline-primary", className);
-  return onClick ? <button type="button" onClick={onClick} className={styles}>{content}</button> : <div className={styles}>{content}</div>;
-}
-
-export function SearchInput(props: React.ComponentProps<typeof InputGroupInput>) {
-  return <InputGroup className="h-9 min-w-[180px] flex-1 sm:max-w-xs"><InputGroupAddon><Search className="h-4 w-4" /></InputGroupAddon><InputGroupInput type="search" {...props} className={cn("text-xs", props.className)} /></InputGroup>;
-}
-
-export const toolbarClass = "flex flex-wrap items-center gap-2 border-b border-border px-4 py-3";
-export const filtersClass = "flex flex-wrap items-end gap-3 border-b border-border bg-muted/30 p-4 [&_label]:text-[11px] [&_input]:h-9 [&_select]:h-9 [&_input]:text-xs [&_select]:text-xs";
-export const paginationClass = "flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3 text-[11px] text-muted-foreground";
+export { default as SearchInput } from "./WorkspaceSearchInput";
+export const toolbarClass = "staff-toolbar flex flex-wrap items-center gap-2 border-b border-border px-4 py-3";
+export const filtersClass = "staff-filters flex flex-wrap items-end gap-3 border-b border-border bg-muted/30 p-4 [&_label]:text-[11px] [&_input]:h-9 [&_select]:h-9 [&_input]:text-xs [&_select]:text-xs";
+export const paginationClass = "flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3 text-xs text-muted-foreground";

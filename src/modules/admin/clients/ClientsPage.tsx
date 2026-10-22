@@ -1,3 +1,4 @@
+import NativeSelect from "../../../shared/ui/NativeSelect";
 import { SummaryStrip, Registry, FilterBar, MetricCard, PageHeader, PageShell } from "../AdminPresentation";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -348,24 +349,13 @@ const ClientsPage: React.FC = () => {
             pageIndex: data.number,
             totalPages: data.totalPages,
             totalElements: data.totalElements,
+            pageSize: size,
+            pageSizeControl: <label className="flex items-center gap-2">На странице:<NativeSelect aria-label="Количество клиентов на странице" className="w-20" value={size} onChange={event => updateQuery("size", event.target.value)}>{[10,20,50].map(value => <option key={value} value={value}>{value}</option>)}</NativeSelect></label>,
             onPageChange: (nextPage) => updateQuery("page", String(nextPage)),
           } : undefined}
         />
       )}
 
-      {data ? (
-        <div className="flex items-center justify-end gap-2 text-xs text-slate-500">
-          <span>На странице:</span>
-          <Select value={String(size)} onValueChange={(value) => updateQuery("size", value)}>
-            <SelectTrigger aria-label="Количество клиентов на странице" className="h-9 w-20"><SelectValue placeholder="20" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="10">10</SelectItem>
-              <SelectItem value="20">20</SelectItem>
-              <SelectItem value="50">50</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-      ) : null}
 
       </Registry>
 

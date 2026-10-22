@@ -1,3 +1,4 @@
+import { MotionDisclosure } from "../../../shared/motion/WorkspaceMotion";
 import PeriodFilter from "../ui/PeriodFilter";
 import FollowUpPanel from "../operations/FollowUpPanel";
 import StudentHistoryPanel from "../operations/StudentHistoryPanel";
@@ -60,13 +61,13 @@ export default function CompanyListPage({kind}: {kind:CompanyKind}) {
     <span role="status" className="ml-auto text-xs tabular-nums text-muted-foreground">{query.isError?"Данные недоступны":query.isLoading || !ready?"Загрузка…":`Найдено: ${total}`}</span>
     <Button variant="ghost" size="sm" className="h-8 w-8 p-0" aria-label="Обновить список" disabled={!ready || query.isFetching || (kind==="payments" && !validDates)} onClick={()=>{void query.refetch();void queryClient.invalidateQueries(["dispatcher","company-summary"]);}}><RefreshCw className="h-3.5 w-3.5" /></Button>
    </div>
-   {filtersOpen && <div id="company-filters" className={filtersClass}>
+   {filtersOpen && <MotionDisclosure id="company-filters" className={filtersClass}>
     {config[kind].statuses.length>0 && <Field><FieldLabel htmlFor="company-status">Статус</FieldLabel><NativeSelect id="company-status" value={status} onChange={e=>setStatus(e.target.value)}><option value="">Все статусы</option>{config[kind].statuses.map(value=><option key={value} value={value}>{STATUS_LABELS[value]}</option>)}</NativeSelect></Field>}
     {kind==="contracts" && <Field><FieldLabel htmlFor="contract-attention">Требуют внимания</FieldLabel><NativeSelect id="contract-attention" value={attention} onChange={e=>setAttention(e.target.value)}><option value="">Все договоры</option><option value="ENDING">Заканчиваются за 14 дней</option></NativeSelect></Field>}
     {kind==="payments" && <PeriodFilter from={from} to={to} onChange={(a,b)=>{setFrom(a);setTo(b);}}/>}
     <Field><FieldLabel>Сортировка</FieldLabel><NativeSelect aria-label="Сортировка" value={sort} onChange={e=>setSort(e.target.value)}><option value="">По умолчанию</option><option value="NAME">По имени</option><option value="NEWEST">Сначала новые</option>{kind!=="debts"&&<option value="OLDEST">Сначала старые</option>}{kind==="students"&&<option value="BIRTH">По дате рождения</option>}{isContract&&<option value="ENDING">По окончанию договора</option>}{(kind==="payments"||kind==="debts")&&<option value="AMOUNT">По сумме ↓ (внутри валюты)</option>}</NativeSelect></Field>
     <Button variant="ghost" size="sm" className="text-xs" onClick={reset}>Сбросить фильтры</Button>
-   </div>}
+   </MotionDisclosure>}
    {!filtersOpen && (status || attention || kind==="payments") && <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2 text-xs text-muted-foreground">{status && <span>{STATUS_LABELS[status] || status}</span>}{attention && <span>{ATTENTION_LABELS[attention]}</span>}{kind==="payments" && <span>{!from&&!to?"За всё время":`${dateLabel(from)} — ${dateLabel(to)}`}</span>}<button type="button" className="text-primary hover:underline" onClick={()=>setFiltersOpen(true)}>Изменить</button></div>}
    {kind==="payments" && !validDates && <p role="alert" className="px-4 py-3 text-xs text-destructive">Выберите корректный период не более 367 дней.</p>}
    {!ready ? <LoadingState label="Ожидание филиалов…" /> : kind==="payments" && !validDates ? null : query.isError ? <ErrorState message={getApiErrorMessage(query.error,"Не удалось загрузить список")} onRetry={()=>void query.refetch()} /> : query.isLoading ? <LoadingState label="Загрузка списка…" /> : !items.length ? <EmptyState title="Записей не найдено" description="В выбранной области просмотра нет записей или они не соответствуют фильтрам." action={<Button variant="secondary" onClick={reset}>Сбросить фильтры</Button>} /> : <>

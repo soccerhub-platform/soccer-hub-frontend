@@ -1,3 +1,4 @@
+import { MotionSection } from "../motion/WorkspaceMotion";
 import React from "react";
 import classNames from "classnames";
 
@@ -21,7 +22,7 @@ const SectionCard: React.FC<SectionCardProps> = ({
   bodyClassName,
 }) => {
   return (
-    <section id={id} className={classNames("rounded-2xl border border-black/8 bg-white p-5", className)}>
+    <MotionSection id={id} className={classNames("rounded-2xl border border-black/8 bg-white p-5", className)}>
       {title ? (
         <div className="mb-4 flex items-start gap-2">
           {icon ? <div className="mt-0.5 shrink-0 text-slate-500">{icon}</div> : null}
@@ -32,7 +33,7 @@ const SectionCard: React.FC<SectionCardProps> = ({
         </div>
       ) : null}
       <div className={bodyClassName}>{children}</div>
-    </section>
+    </MotionSection>
   );
 };
 

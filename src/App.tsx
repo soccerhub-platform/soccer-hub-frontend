@@ -1,4 +1,6 @@
-import React, { Suspense } from 'react';
+import React, { Suspense, useEffect } from 'react';
+import BrandLoading from './shared/brand/BrandLoading';
+import { finishStartup } from './shared/brand/startup';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './shared/AuthContext';
 import LoginPage from './modules/auth/Login';
@@ -8,6 +10,11 @@ import { Toaster } from 'react-hot-toast';
 const DispatcherRoutes = React.lazy(() => import('./modules/dispatcher'));
 const AdminRoutes = React.lazy(() => import('./modules/admin'));
 const CoachRoutes = React.lazy(() => import('./modules/coach'));
+
+function StartupReady() {
+  useEffect(() => { finishStartup(); }, []);
+  return null;
+}
 
 /**
  * The root component of the Football CRM application.  It defines
@@ -49,7 +56,7 @@ const App: React.FC = () => {
       />
 
 
-      <Suspense fallback={<div className="min-h-screen bg-[#eef5f1]" aria-label="Загрузка приложения" />}>
+      <Suspense fallback={<BrandLoading />}>
         <Routes>
           <Route path="/" element={<Navigate to="/login" replace />} />
           <Route path="/login" element={<LoginPage />} />
@@ -63,6 +70,7 @@ const App: React.FC = () => {
           {/* Fallback for unknown routes */}
           <Route path="*" element={<Navigate to="/login" replace />} />
         </Routes>
+        <StartupReady />
       </Suspense>
     </AuthProvider>
   );

@@ -1,24 +1,23 @@
 import React from "react";
+import logoUrl from "../../../favicon.svg";
+import { cn } from "./utils";
 
 interface BrandMarkProps {
   className?: string;
   compact?: boolean;
 }
 
-const BrandMark: React.FC<BrandMarkProps> = ({ className = "", compact = false }) => {
-  const sizeClass = compact ? "h-9 w-9 rounded-xl" : "h-11 w-11 rounded-2xl";
-
-  return (
-    <div
-      className={`relative inline-flex items-center justify-center overflow-hidden bg-admin-600 ${sizeClass} ${className}`}
-      aria-hidden="true"
-    >
-      <span className="absolute inset-[18%] rounded-[30%] border border-white/60" />
-      <span className="absolute h-[54%] w-[54%] rotate-45 rounded-[28%] bg-white/90" />
-      <span className="absolute h-[22%] w-[22%] rounded-full bg-[#1d1d1f]" />
-      <span className="absolute left-[14%] top-[20%] h-[14%] w-[14%] rounded-full bg-white/65" />
-    </div>
-  );
-};
+/** The same vector mark is used by the app, browser icon and startup screen. */
+const BrandMark: React.FC<BrandMarkProps> = ({ className, compact = false }) => (
+  <img
+    src={logoUrl}
+    alt=""
+    aria-hidden="true"
+    width={compact ? 36 : 44}
+    height={compact ? 36 : 44}
+    draggable={false}
+    className={cn("brand-mark inline-block shrink-0", compact ? "size-9" : "size-11", className)}
+  />
+);
 
 export default BrandMark;

@@ -1,3 +1,5 @@
+import { MetricValue } from "../motion/WorkspaceMotion";
+import { motion, useReducedMotion } from "motion/react";
 import React from "react";
 import classNames from "classnames";
 import { cn } from "./utils";
@@ -66,6 +68,7 @@ const MetricCard: React.FC<MetricCardProps> = ({
   className,
   variant = "standard",
 }) => {
+  const reduce = useReducedMotion();
   const toneClasses = toneClassNames[tone];
   const content = (
     <>
@@ -77,7 +80,7 @@ const MetricCard: React.FC<MetricCardProps> = ({
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-semibold leading-5 text-slate-600">{title}</span>
         <span className={classNames("mt-1 block truncate ui-metric-value", toneClasses.value)}>
-          {loading ? "—" : value}
+          {loading ? "—" : <MetricValue value={value} />}
         </span>
         {note || delta ? (
           <span className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm leading-5 text-slate-500">
@@ -103,9 +106,9 @@ const MetricCard: React.FC<MetricCardProps> = ({
 
   if (onClick) {
     return (
-      <button type="button" onClick={onClick} className={baseClassName}>
+      <motion.button type="button" onClick={onClick} className={baseClassName} whileHover={reduce ? undefined : { y: -3 }} whileTap={reduce ? undefined : { scale: 0.98 }}>
         {content}
-      </button>
+      </motion.button>
     );
   }
 

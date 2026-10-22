@@ -1,5 +1,6 @@
+import AnimatedRouteOutlet from "../../shared/motion/AnimatedRouteOutlet";
 import React, { useEffect, useState } from "react";
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
 import { CheckSquare, CalendarDays, ChartNoAxesCombined, Gauge, FileText, GraduationCap, Wallet, Building2, ChevronLeft, ChevronRight, CircleUserRound, House, LayoutDashboard, LogOut, Menu, Users } from "lucide-react";
 import { useAuth } from "../../shared/AuthContext";
 import BrandMark from "../../shared/ui/BrandMark";
@@ -42,7 +43,7 @@ const DispatcherLayout: React.FC = () => {
       <aside className={cn("relative hidden shrink-0 flex-col border-r border-border bg-muted/30 transition-[width] md:flex", collapsed ? "w-[68px]" : "w-[216px]")}>
         <div className={cn("flex items-center py-6", collapsed ? "justify-center px-3" : "gap-3 px-4")}>
           <BrandMark compact />
-          {!collapsed && <span className="heading-font text-[15px] font-semibold text-foreground">Soccer Hub</span>}
+          {!collapsed && <span className="heading-font text-[15px] font-semibold text-foreground">SkillFlow</span>}
           <Button variant="secondary" size="sm" onClick={() => setCollapsed(value => !value)} aria-label={collapsed ? "Открыть меню" : "Свернуть меню"} className={cn("shrink-0 px-2", collapsed ? "absolute left-[58px] top-6" : "ml-auto")}>
             {collapsed ? <ChevronRight data-icon="inline-start" /> : <ChevronLeft data-icon="inline-start" />}
           </Button>
@@ -70,9 +71,9 @@ const DispatcherLayout: React.FC = () => {
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border bg-background px-4 md:hidden">
           <Button variant="ghost" size="sm" aria-label="Открыть разделы" onClick={() => setMobileMenuOpen(true)}><Menu data-icon="inline-start" /></Button>
-          <span className="text-sm font-semibold">Soccer Hub</span><span className="ml-auto text-xs text-muted-foreground">Руководитель</span>
+          <BrandMark compact className="size-7 md:hidden" /><span className="text-sm font-semibold">SkillFlow</span><span className="ml-auto text-xs text-muted-foreground">Руководитель</span>
         </header>
-        <DispatcherScopeProvider><main id="dispatcher-main" tabIndex={-1} className="min-w-0 flex-1 overflow-y-auto p-3 sm:p-6"><Outlet /></main></DispatcherScopeProvider>
+        <DispatcherScopeProvider><main id="dispatcher-main" tabIndex={-1} className="min-w-0 flex-1 overflow-y-auto p-3 sm:p-6"><AnimatedRouteOutlet /></main></DispatcherScopeProvider>
       </div>
       {mobileMenuOpen && <ModalShell title="Разделы" description="Рабочее пространство руководителя" placement="right" maxWidthClassName="max-w-sm" onClose={() => setMobileMenuOpen(false)}>
         <nav aria-label="Мобильное меню" className="flex flex-col gap-1">

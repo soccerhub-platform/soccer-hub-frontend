@@ -1,3 +1,4 @@
+import { openPage } from "./motion.helpers";
 import { test, expect } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 
@@ -17,13 +18,13 @@ test('dispatcher live: sections and all-time API without business writes', async
       failures.push(`${response.status()} ${new URL(response.url()).pathname}`);
     }
   });
-  await page.goto('/login');
+  await openPage(page, '/login');
   await page.getByLabel('Email').fill(account.email);
   await page.getByLabel('Пароль', { exact: true }).fill(account.password);
   await page.getByRole('button', { name: 'Войти', exact: true }).click();
   await expect(page).toHaveURL(/\/dispatcher\//);
   for (const section of ['dashboard', 'leads', 'students', 'contracts', 'payments', 'tasks', 'trial-trainings', 'debts', 'capacity', 'reports', 'employees', 'clubs', 'profile']) {
-    await page.goto(`/dispatcher/${section}`);
+    await openPage(page, `/dispatcher/${section}`);
     await page.waitForLoadState('networkidle');
     await expect(page.getByRole('heading').first(), section).toBeVisible();
     expect.soft(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), `${section}: page overflow`).toBe(false);

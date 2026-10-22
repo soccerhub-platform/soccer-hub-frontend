@@ -1,8 +1,9 @@
+import { settledAudit, openPage } from "./motion.helpers";
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
 async function signIn(page: Page) {
-  await page.goto("/login");
+  await openPage(page, "/login");
   await page.getByLabel("Email", { exact: true }).fill(process.env.E2E_EMAIL || "");
   await page.getByLabel("Пароль", { exact: true }).fill(process.env.E2E_PASSWORD || "");
   const login = page.waitForResponse(r => r.url().endsWith("/auth/login") && r.request().method() === "POST");
@@ -24,7 +25,8 @@ test("new lead from dashboard: opens the existing form, cancel and reopen", asyn
   const dialog = page.getByRole("dialog", { name: "Новый лид", exact: true });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByLabel(/Родитель \/ представитель/)).toBeVisible();
-  const audit = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  const audit = await settledAudit(page, () => new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze());
+  await test.info().attach("axe-new-lead", { body: JSON.stringify(audit.violations, null, 2), contentType: "application/json" });
   expect(audit.violations.map(v => v.id)).toEqual([]);
   await dialog.getByRole("button", { name: "Отмена", exact: true }).click();
   await expect(dialog).toHaveCount(0);
@@ -39,14 +41,14 @@ test("new lead from dashboard: opens the existing form, cancel and reopen", asyn
 
 test("new lead deep link: reload, close preserves filters, browser history", async ({ page }) => {
   await signIn(page);
-  await page.goto("/admin/leads?scope=ALL&status=NEW&view=list&action=create");
+  await openPage(page, "/admin/leads?scope=ALL&status=NEW&view=list&action=create");
   const dialog = page.getByRole("dialog", { name: "Новый лид", exact: true });
   await expect(dialog).toBeVisible();
   await page.reload(); await expect(dialog).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page).toHaveURL(/\/admin\/leads\?scope=ALL&status=NEW&view=list$/);
   await expect(dialog).toHaveCount(0);
-  await page.goto("/admin/dashboard");
+  await openPage(page, "/admin/dashboard");
   await page.getByRole("link", { name: "Новый лид", exact: true }).click();
   await expect(dialog).toBeVisible();
   await page.goBack(); await expect(page).toHaveURL(/\/admin\/dashboard$/);

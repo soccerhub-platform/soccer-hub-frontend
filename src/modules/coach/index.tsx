@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import ProtectedRoute from "../../shared/ProtectedRoute";
@@ -9,7 +10,9 @@ const CoachHistoryPage = React.lazy(() => import("./pages/CoachHistoryPage"));
 const CoachProfilePage = React.lazy(() => import("./pages/CoachProfilePage"));
 
 const CoachRoutes: React.FC = () => {
+  const [queryClient] = React.useState(() => new QueryClient());
   return (
+    <QueryClientProvider client={queryClient}>
     <Routes>
       <Route element={<ProtectedRoute roles={["COACH"]} redirectTo="/login" />}>
         <Route element={<CoachLayout />}>
@@ -22,6 +25,7 @@ const CoachRoutes: React.FC = () => {
         </Route>
       </Route>
     </Routes>
+    </QueryClientProvider>
   );
 };
 

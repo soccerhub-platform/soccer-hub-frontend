@@ -1,3 +1,4 @@
+import NotificationBell from "../../../shared/notifications/NotificationBell";
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "../../../shared/api";
@@ -23,6 +24,7 @@ export function DispatcherScopeProvider({children}: React.PropsWithChildren) {
     {branches.map(branch => <option key={branch.branchId} value={branch.branchId}>{branch.name}{branch.active ? "" : " · архив"}</option>)}
    </NativeSelect>
    {query.isError && <><span role="alert" className="text-xs text-destructive">Не удалось загрузить филиалы</span><Button variant="secondary" size="sm" onClick={() => void query.refetch()}>Повторить</Button></>}
+   <div className="ml-auto"><NotificationBell role="DISPATCHER" onNavigate={setBranchId} /></div>
   </div>
   {children}
  </Context.Provider>;

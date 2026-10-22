@@ -1,3 +1,5 @@
+import { MetricValue } from "../../../shared/motion/WorkspaceMotion";
+import { motion, useReducedMotion } from "motion/react";
 import { PageHeader, PageShell } from "../AdminPresentation";
 import React, { useEffect, useState, useMemo } from "react";
 import {
@@ -55,14 +57,14 @@ const COLUMN_COLORS: Record<
   }
 > = {
   NEW: {
-    column: "bg-slate-50/90 border-slate-200",
-    header: "bg-slate-100/90 text-slate-700 border-slate-200",
-    badge: "bg-slate-200 text-slate-700",
+    column: "bg-slate-50/90 border-border",
+    header: "bg-muted/90 text-foreground border-border",
+    badge: "bg-slate-200 text-foreground",
   },
   IN_PROGRESS: {
     column: "bg-blue-50/90 border-blue-200",
-    header: "bg-blue-100/90 text-blue-700 border-blue-200",
-    badge: "bg-blue-200 text-blue-700",
+    header: "bg-blue-100/90 text-primary border-blue-200",
+    badge: "bg-blue-200 text-primary",
   },
   TRIAL_SCHEDULED: {
     column: "bg-amber-50/90 border-amber-200",
@@ -100,6 +102,7 @@ import { STATUS_LABELS, sourceLabel, matchesSearch, summarize, isActiveLead, ove
 import LeadWorkModal from "./LeadWorkModal";
 
 const LeadKanbanPage: React.FC = () => {
+  const reduceMotion = useReducedMotion();
   const { user } = useAuth();
   const { branchId, branchName } = useAdminBranch();
   const token = user?.accessToken;
@@ -264,7 +267,7 @@ const LeadKanbanPage: React.FC = () => {
   const activeFilterCount = ["q", "status", "type", "owner", "source", "period", "task"].filter(k => params.has(k)).length;
   const owners = Array.from(new Map(allLeads.flatMap(l => l.assignedAdmin ? [[l.assignedAdmin.id, l.assignedAdmin] as const] : [])).values());
   const sources = Array.from(new Set(allLeads.map(l => l.source).filter(Boolean)));
-  const selectClass = "h-9 max-w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-700 focus-visible:outline-blue-600";
+  const selectClass = "h-9 max-w-full rounded-lg border border-border bg-background px-2.5 text-xs text-foreground focus-visible:outline-primary";
   const contact = (lead: Lead) => { setWorkMode("CONTACT"); setWorkLead(lead); };
 
   const handleLeadAction = async (lead: Lead, action: LeadAction) => {
@@ -402,67 +405,76 @@ const LeadKanbanPage: React.FC = () => {
       <PageHeader title="Лиды" className="flex-row! items-center [&_p]:hidden sm:[&_p]:block" description="От первого обращения до первого занятия."
         actions={<Button type="button" onClick={() => setShowCreateModal(true)}><Plus className="h-4 w-4" />Новый лид</Button>}
       />
-      <section aria-label="Обзор лидов" className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-3">
-          <h2 className="hidden text-xs font-semibold text-slate-700 md:block">Обзор воронки</h2>
-          <button type="button" className="flex w-full items-center justify-between gap-2 text-sm text-slate-700 md:hidden" aria-expanded={metricsExpanded} aria-controls="lead-metrics" onClick={() => setMetricsExpanded(v => !v)}><span>Обзор · в работе {metrics.active}</span><span className="text-xs">{metricsExpanded ? "Свернуть ↑" : "Показать ↓"}</span></button>
-          <label className={`${metricsExpanded ? "flex" : "hidden"} items-center gap-2 text-xs text-slate-500 md:flex`}>Созданы<select className="max-w-full border-0 bg-transparent text-xs font-medium text-slate-700 focus-visible:outline-blue-600" value={period} onChange={e => setFilter("period", e.target.value)}><option value="ALL">За всё время</option><option value="TODAY">Сегодня</option><option value="MONTH">В этом месяце</option><option value="LAST_28_DAYS">За последние 28 дней</option></select></label>
+      <section aria-label="Обзор лидов" className="overflow-hidden rounded-xl border border-border bg-background">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
+          <h2 className="hidden text-xs font-semibold text-foreground md:block">Обзор воронки</h2>
+          <button type="button" className="flex w-full items-center justify-between gap-2 text-sm text-foreground md:hidden" aria-expanded={metricsExpanded} aria-controls="lead-metrics" onClick={() => setMetricsExpanded(v => !v)}><span>Обзор · в работе <MetricValue value={metrics.active} /></span><span className="text-xs">{metricsExpanded ? "Свернуть ↑" : "Показать ↓"}</span></button>
+          <label className={`${metricsExpanded ? "flex" : "hidden"} items-center gap-2 text-xs text-muted-foreground md:flex`}>Созданы<select className="max-w-full border-0 bg-transparent text-xs font-medium text-foreground focus-visible:outline-primary" value={period} onChange={e => setFilter("period", e.target.value)}><option value="ALL">За всё время</option><option value="TODAY">Сегодня</option><option value="MONTH">В этом месяце</option><option value="LAST_28_DAYS">За последние 28 дней</option></select></label>
         </div>
-        <div id="lead-metrics" className={`${metricsExpanded ? "grid" : "hidden"} grid-cols-2 divide-x divide-slate-100 md:grid lg:grid-cols-4`} aria-busy={loading}>
+        <motion.div id="lead-metrics" className={`admin-summary-grid ${metricsExpanded ? "" : "lead-summary-collapsed"}`} aria-busy={loading}>
           {[
             { label: "В работе", value: metrics.active, hint: `Новых заявок: ${metrics.newCount}`, action: () => chooseQueue("ACTIVE"), alert: false },
             { label: "Требуют внимания", value: metrics.overdue, hint: `Без плана: ${metrics.withoutTask}`, action: () => chooseQueue("OVERDUE"), alert: metrics.overdue > 0 },
             { label: "Пробные сегодня", value: metrics.trialsToday, hint: `${today} · Алматы`, action: () => { setFilters({ scope: "ALL", status: "ALL", task: "TRIAL_TODAY" }); }, alert: false },
             { label: "Конверсия в клиента", value: metrics.conversion === null ? "—" : `${metrics.conversion}%`, hint: `${metrics.converted} из ${metrics.total} лидов`, action: () => setFilters({ scope: "CLOSED", status: "CONVERTED", task: "ALL", view: "list" }), alert: false },
-          ].map(({label, value, hint, action, alert}) => <button type="button" key={label} onClick={action} disabled={loading || Boolean(error)} className="group min-w-0 p-4 text-left transition hover:bg-slate-50 focus-visible:outline-blue-600 sm:px-5">
-            <div className="flex items-center justify-between gap-2 text-xs text-slate-500"><span>{label}</span><ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-slate-400" /></div>
-            <div className={`mt-2 text-3xl font-semibold tracking-tight tabular-nums ${alert ? "text-rose-700" : "text-slate-900"}`}>{loading || error ? "—" : value}</div>
-            <div className="mt-1 text-[11px] text-slate-500">{hint}</div>
-          </button>)}
-        </div>
+          ].map(({label, value, hint, action, alert}, index) => <motion.button
+            initial={reduceMotion ? false : { y: 20 }} animate={{ y: 0 }}
+            transition={{ duration: reduceMotion ? 0 : 0.4, delay: reduceMotion ? 0 : index * 0.07, ease: "easeOut" }}
+            whileHover={reduceMotion ? undefined : { y: -3 }} whileTap={reduceMotion ? undefined : { scale: 0.98 }}
+            type="button" key={label} onClick={action} disabled={loading || Boolean(error)} className="admin-metric disabled:cursor-wait">
+            <div className="admin-metric-label"><span>{label}</span><ArrowUpRight className="size-3.5 shrink-0" /></div>
+            <div className="admin-metric-value" data-attention={alert}>{loading || error ? "—" : <MetricValue value={value} animatePercent />}</div>
+            <div className="admin-metric-note">{hint}</div>
+          </motion.button>)}
+        </motion.div>
       </section>
       {error ? <ErrorState message={error} onRetry={refreshKanban} /> : null}
-      <section className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white" aria-label="Рабочий список лидов">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 pt-2">
+      <section className="min-w-0 overflow-hidden rounded-xl border border-border bg-background" aria-label="Рабочий список лидов">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 pt-2">
           <div className="min-w-0">
             <ToggleGroup type="single" value={queue} onValueChange={value => { if (value) chooseQueue(value); }} aria-label="Очередь лидов" className="h-11 max-w-full justify-start gap-3 overflow-x-auto rounded-none bg-transparent p-0">
-              {[{id:"ACTIVE", label:"Активные", count:metrics.active},{id:"NEW",label:"Новые",count:metrics.newCount},{id:"OVERDUE",label:"Просрочено",count:metrics.overdue},{id:"CLOSED",label:"Завершённые",count:commonLeads.length-metrics.active},{id:"ALL",label:"Все",count:commonLeads.length}].map(item => <ToggleGroupItem key={item.id} value={item.id} className="h-11 shrink-0 gap-1.5 rounded-none border-b-2 border-transparent bg-transparent! px-1 text-xs shadow-none! data-[state=on]:border-blue-600 data-[state=on]:text-blue-700!">{item.label}<span className="rounded-sm px-1.5 py-0.5 text-[10px] tabular-nums text-slate-500">{item.count}</span></ToggleGroupItem>)}
+              {[{id:"ACTIVE", label:"Активные", count:metrics.active},{id:"NEW",label:"Новые",count:metrics.newCount},{id:"OVERDUE",label:"Просрочено",count:metrics.overdue},{id:"CLOSED",label:"Завершённые",count:commonLeads.length-metrics.active},{id:"ALL",label:"Все",count:commonLeads.length}].map(item => <ToggleGroupItem key={item.id} value={item.id} className="h-11 shrink-0 gap-1.5 rounded-none border-b-2 border-transparent bg-transparent! px-1 text-xs shadow-none! data-[state=on]:border-primary data-[state=on]:text-primary!">{item.label}<span className="rounded-sm px-1.5 py-0.5 text-[10px] tabular-nums text-muted-foreground">{item.count}</span></ToggleGroupItem>)}
             </ToggleGroup>
           </div>
           <div className="mb-2">
-            <ToggleGroup type="single" value={scope === "ACTIVE" ? view : "list"} onValueChange={value => { if(value) setFilter("view", value); }} aria-label="Вид лидов" className="h-8 rounded-lg bg-slate-100 p-0.5"><ToggleGroupItem value="list" className="h-7 gap-1.5 px-2.5 text-xs"><List className="h-3.5 w-3.5"/>Список</ToggleGroupItem><ToggleGroupItem value="board" disabled={scope !== "ACTIVE"} className="h-7 gap-1.5 px-2.5 text-xs text-slate-700 disabled:opacity-40"><Columns3 className="h-3.5 w-3.5"/>Воронка</ToggleGroupItem></ToggleGroup>
+            <ToggleGroup type="single" value={scope === "ACTIVE" ? view : "list"} onValueChange={value => { if(value) setFilter("view", value); }} aria-label="Вид лидов" className="h-8 rounded-lg bg-muted p-0.5"><ToggleGroupItem value="list" className="h-7 gap-1.5 px-2.5 text-xs"><List className="h-3.5 w-3.5"/>Список</ToggleGroupItem><ToggleGroupItem value="board" disabled={scope !== "ACTIVE"} className="h-7 gap-1.5 px-2.5 text-xs text-foreground disabled:opacity-40"><Columns3 className="h-3.5 w-3.5"/>Воронка</ToggleGroupItem></ToggleGroup>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-4 py-3">
+        <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3">
           <InputGroup className="h-9 min-w-[180px] flex-1 sm:max-w-xs">
             <InputGroupAddon><Search className="h-4 w-4"/></InputGroupAddon>
             <InputGroupInput aria-label="Поиск по лидам" type="search" value={search} onChange={e => setFilter("q", e.target.value)} placeholder="Имя, телефон, email…" className="text-xs" />
           </InputGroup>
-          <Button type="button" variant="secondary" size="sm" className="h-9 gap-1.5 text-xs" onClick={() => setFiltersOpen(v => !v)} aria-expanded={filtersOpen}><SlidersHorizontal className="h-3.5 w-3.5"/>Фильтры{activeFilterCount > 0 && <span className="text-blue-700">· {activeFilterCount}</span>}</Button>
+          <Button type="button" variant="secondary" size="sm" className="h-9 gap-1.5 text-xs" onClick={() => setFiltersOpen(v => !v)} aria-expanded={filtersOpen}><SlidersHorizontal className="h-3.5 w-3.5"/>Фильтры{activeFilterCount > 0 && <span className="text-primary">· {activeFilterCount}</span>}</Button>
           <Button type="button" variant="ghost" size="sm" className="h-9 gap-1.5 text-xs" onClick={saveView}><Bookmark className="h-3.5 w-3.5"/>Сохранить вид</Button>
           {savedView && <Button variant="ghost" size="sm" className="text-xs" onClick={() => { setParams(savedView); setVisibleLimit(40); }}>Мой вид</Button>}
-          <div role="status" className="ml-auto text-xs tabular-nums text-slate-500">{loading ? "Загрузка…" : `Найдено: ${filteredLeads.length}`}</div>
+          <div role="status" className="ml-auto text-xs tabular-nums text-muted-foreground">{loading ? "Загрузка…" : `Найдено: ${filteredLeads.length}`}</div>
           <Button variant="ghost" size="sm" disabled={loading} aria-label="Обновить лиды" className="h-8 w-8 p-0" onClick={() => void refreshKanban()}><RefreshCw className="h-3.5 w-3.5"/></Button>
         </div>
-        {filtersOpen && <div className="flex flex-wrap items-end gap-3 border-b border-slate-100 bg-slate-50/70 p-4" aria-label="Дополнительные фильтры">
-          <label className="grid gap-1 text-[11px] text-slate-500">Показывать<select className={selectClass} value={scope} onChange={e => setFilters({scope:e.target.value,status:"ALL",task:"ALL",view:"list"})}><option value="ACTIVE">Активные</option><option value="CLOSED">Завершённые и отказы</option><option value="ALL">Все лиды</option></select></label>
-          <label className="grid gap-1 text-[11px] text-slate-500">Стадия<select className={selectClass} value={statusFilter} onChange={e => setFilter("status", e.target.value)}><option value="ALL">Все стадии</option>{Object.entries(STATUS_LABELS).filter(([status]) => scope === "ALL" || (scope === "CLOSED" ? ["LOST","CONVERTED"].includes(status) : !["LOST","CONVERTED"].includes(status))).map(([id,label]) => <option key={id} value={id}>{label}</option>)}</select></label>
-          <label className="grid gap-1 text-[11px] text-slate-500">Задачи<select className={selectClass} value={taskFilter} onChange={e => setFilter("task", e.target.value)}><option value="ALL">Все задачи</option><option value="TRIAL_TODAY">Пробные сегодня</option><option value="OVERDUE">Просроченные</option><option value="NO_TASK">Без следующего действия</option><option value="HIGH">Высокий приоритет</option></select></label>
-          <label className="grid gap-1 text-[11px] text-slate-500">Тип<select className={selectClass} value={leadTypeFilter} onChange={e => setFilter("type", e.target.value)}><option value="ALL">Все типы</option><option value="CHILDREN">Детский</option><option value="ADULT">Взрослый</option></select></label>
-          <label className="grid gap-1 text-[11px] text-slate-500">Ответственный<select className={selectClass} value={owner} onChange={e => setFilter("owner", e.target.value)}><option value="ALL">Все администраторы</option><option value="UNASSIGNED">Не назначен</option>{owners.map(o => <option key={o.id} value={o.id}>{o.name || o.email}</option>)}</select></label>
-          <label className="grid gap-1 text-[11px] text-slate-500">Источник<select className={selectClass} value={source} onChange={e => setFilter("source", e.target.value)}><option value="ALL">Все источники</option>{sources.map(value => <option key={value} value={value!}>{sourceLabel(value)}</option>)}</select></label>
+        {filtersOpen && <motion.div initial={reduceMotion ? false : { y: -10 }} animate={{ y: 0 }} transition={{ duration: reduceMotion ? 0 : 0.24 }} className="flex flex-wrap items-end gap-3 border-b border-border bg-muted/40 p-4" aria-label="Дополнительные фильтры">
+          <label className="grid gap-1 text-[11px] text-muted-foreground">Показывать<select className={selectClass} value={scope} onChange={e => setFilters({scope:e.target.value,status:"ALL",task:"ALL",view:"list"})}><option value="ACTIVE">Активные</option><option value="CLOSED">Завершённые и отказы</option><option value="ALL">Все лиды</option></select></label>
+          <label className="grid gap-1 text-[11px] text-muted-foreground">Стадия<select className={selectClass} value={statusFilter} onChange={e => setFilter("status", e.target.value)}><option value="ALL">Все стадии</option>{Object.entries(STATUS_LABELS).filter(([status]) => scope === "ALL" || (scope === "CLOSED" ? ["LOST","CONVERTED"].includes(status) : !["LOST","CONVERTED"].includes(status))).map(([id,label]) => <option key={id} value={id}>{label}</option>)}</select></label>
+          <label className="grid gap-1 text-[11px] text-muted-foreground">Задачи<select className={selectClass} value={taskFilter} onChange={e => setFilter("task", e.target.value)}><option value="ALL">Все задачи</option><option value="TRIAL_TODAY">Пробные сегодня</option><option value="OVERDUE">Просроченные</option><option value="NO_TASK">Без следующего действия</option><option value="HIGH">Высокий приоритет</option></select></label>
+          <label className="grid gap-1 text-[11px] text-muted-foreground">Тип<select className={selectClass} value={leadTypeFilter} onChange={e => setFilter("type", e.target.value)}><option value="ALL">Все типы</option><option value="CHILDREN">Детский</option><option value="ADULT">Взрослый</option></select></label>
+          <label className="grid gap-1 text-[11px] text-muted-foreground">Ответственный<select className={selectClass} value={owner} onChange={e => setFilter("owner", e.target.value)}><option value="ALL">Все администраторы</option><option value="UNASSIGNED">Не назначен</option>{owners.map(o => <option key={o.id} value={o.id}>{o.name || o.email}</option>)}</select></label>
+          <label className="grid gap-1 text-[11px] text-muted-foreground">Источник<select className={selectClass} value={source} onChange={e => setFilter("source", e.target.value)}><option value="ALL">Все источники</option>{sources.map(value => <option key={value} value={value!}>{sourceLabel(value)}</option>)}</select></label>
           <Button variant="ghost" size="sm" className="text-xs" onClick={() => { setParams({}); setVisibleLimit(40); }}>Сбросить всё</Button>
-        </div>}
-        {activeFilterCount > 0 && !filtersOpen && <div className="flex items-center gap-2 border-b border-slate-100 px-4 py-2 text-xs text-slate-500"><ListFilter className="h-3 w-3"/>Применены фильтры: {activeFilterCount}<button className="text-blue-700 hover:underline" onClick={() => { setParams({}); setVisibleLimit(40); }}>Сбросить</button></div>}
+        </motion.div>}
+        {activeFilterCount > 0 && !filtersOpen && <div className="flex items-center gap-2 border-b border-border px-4 py-2 text-xs text-muted-foreground"><ListFilter className="h-3 w-3"/>Применены фильтры: {activeFilterCount}<button className="text-primary hover:underline" onClick={() => { setParams({}); setVisibleLimit(40); }}>Сбросить</button></div>}
         {loading ? <div className="grid gap-3 p-4">{Array.from({length:5},(_,i) => <Skeleton key={i} className="h-16 rounded-lg"/>)}</div> : error ? null : filteredLeads.length === 0 ?
           <div className="p-8"><EmptyState title={allLeads.length ? "В этой очереди пока пусто" : "Первый лид — начало нового пути"} description={allLeads.length ? "Измените поиск или сбросьте фильтры, чтобы увидеть другие заявки." : "Добавьте заявку: контакт, участника и интересующий филиал."}/><div className="mt-4 flex justify-center"><Button variant="secondary" onClick={() => allLeads.length ? setParams({}) : setShowCreateModal(true)}>{allLeads.length ? "Показать активные лиды" : "Добавить первый лид"}</Button></div></div> :
-          view === "board" && scope === "ACTIVE" ? <div className="flex min-w-0 gap-3 overflow-x-auto bg-slate-50/70 p-4" aria-label="Воронка лидов">
-            {LEAD_COLUMN_ORDER.filter(status => statusFilter === "ALL" || statusFilter === status).map(status => <LeadKanbanColumn key={status} title={COLUMN_TITLES[status]} leads={visibleColumns[status] ?? []} theme={COLUMN_COLORS[status]} onLeadClick={setPreviewId} onLeadAction={handleLeadAction} actionState={actionState} />)}
+          <motion.div key={view === "board" && scope === "ACTIVE" ? "board" : "list"}
+            data-lead-view={view === "board" && scope === "ACTIVE" ? "board" : "list"}
+            initial={reduceMotion ? false : { y: 18 }} animate={{ y: 0 }}
+            transition={{ duration: reduceMotion ? 0 : 0.32, ease: "easeOut" }}>
+          {view === "board" && scope === "ACTIVE" ? <div className="flex min-w-0 gap-3 overflow-x-auto bg-slate-50/70 p-4" aria-label="Воронка лидов">
+            {LEAD_COLUMN_ORDER.filter(status => statusFilter === "ALL" || statusFilter === status).map((status, index) => <motion.div key={status} className="shrink-0" initial={reduceMotion ? false : { x: 18 }} animate={{ x: 0 }} transition={{ duration: reduceMotion ? 0 : 0.35, delay: reduceMotion ? 0 : Math.min(index * 0.05, 0.3), ease: "easeOut" }}><LeadKanbanColumn title={COLUMN_TITLES[status]} leads={visibleColumns[status] ?? []} theme={COLUMN_COLORS[status]} onLeadClick={setPreviewId} onLeadAction={handleLeadAction} actionState={actionState} /></motion.div>)}
           </div> :
           <LeadList leads={filteredLeads.slice(0,visibleLimit)} onPreview={lead => setPreviewId(lead.id)} onOpen={openLead} onPlan={lead => { setWorkMode("PLAN"); setWorkLead(lead); }} onContact={contact} onAction={handleLeadAction} busyId={actionState?.leadId}/>}
-        {!loading && !error && filteredLeads.length > 0 && <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-4 py-3 text-[11px] text-slate-500"><span>{view === "list" ? `Показано ${Math.min(visibleLimit,filteredLeads.length)} из ${filteredLeads.length}` : `Всего: ${filteredLeads.length}`} · Сначала просроченные и приоритетные</span>{view === "list" && visibleLimit < filteredLeads.length && <Button variant="secondary" size="sm" onClick={() => setVisibleLimit(v => v+40)}>Показать ещё</Button>}</div>}
+          </motion.div>}
+        {!loading && !error && filteredLeads.length > 0 && <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-3 text-xs text-muted-foreground"><span>{view === "list" ? `Показано ${Math.min(visibleLimit,filteredLeads.length)} из ${filteredLeads.length}` : `Всего: ${filteredLeads.length}`} · Сначала просроченные и приоритетные</span>{view === "list" && visibleLimit < filteredLeads.length && <Button variant="secondary" size="sm" onClick={() => setVisibleLimit(v => v+40)}>Показать ещё</Button>}</div>}
       </section>
-      <details className="px-1 text-[11px] leading-5 text-slate-600"><summary className="w-fit cursor-pointer hover:text-slate-700">Как считаются показатели</summary><p className="mt-2 max-w-3xl">Показатели учитывают поиск, тип, ответственного, источник и период создания — все стадии, включая завершённые. Очередь и стадия фильтруют список. Конверсия — доля лидов, завершённых после первого платежа. «Требуют внимания» — просроченные задачи; лиды без плана указаны отдельно.</p></details>
+      <details className="px-1 text-[11px] leading-5 text-muted-foreground"><summary className="w-fit cursor-pointer hover:text-foreground">Как считаются показатели</summary><p className="mt-2 max-w-3xl">Показатели учитывают поиск, тип, ответственного, источник и период создания — все стадии, включая завершённые. Очередь и стадия фильтруют список. Конверсия — доля лидов, завершённых после первого платежа. «Требуют внимания» — просроченные задачи; лиды без плана указаны отдельно.</p></details>
       {preview && !workLead && <LeadPreview lead={preview} onClose={() => setPreviewId(null)} onOpen={() => openLead(preview.id)} onPlan={() => { setPreviewId(null); setWorkMode("PLAN"); setWorkLead(preview); }} onContact={() => { setPreviewId(null); contact(preview); }} onTrial={id => navigate(`/admin/trials/${id}`)} onAction={action => { setPreviewId(null); void handleLeadAction(preview,action); }}/>}
       {workLead && <LeadWorkModal lead={workLead} mode={workMode} onClose={() => setWorkLead(null)} onSaved={refreshKanban} />}
 

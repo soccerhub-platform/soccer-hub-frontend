@@ -47,15 +47,28 @@ export type UserNotificationSettings = {
   scheduleChanges: boolean;
 };
 
+export type ProfileNotificationSettings = UserNotificationSettings & {
+  leadReminders: boolean;
+  paymentAlerts: boolean;
+};
+
 export type ChangePasswordForm = {
   currentPassword: string;
   newPassword: string;
   confirmPassword: string;
 };
 
-export const validateAvailability = (availability: UserAvailability): string | null => {
+export const validateAvailability = (
+  availability: UserAvailability,
+): string | null => {
   if (availability.days.length === 0) {
     return "Выберите хотя бы один рабочий день";
+  }
+  if (
+    !/^([01]\d|2[0-3]):[0-5]\d$/.test(availability.timeFrom) ||
+    !/^([01]\d|2[0-3]):[0-5]\d$/.test(availability.timeTo)
+  ) {
+    return "Укажите время начала и окончания";
   }
   if (availability.timeFrom >= availability.timeTo) {
     return "Время окончания должно быть позже начала";
@@ -63,7 +76,9 @@ export const validateAvailability = (availability: UserAvailability): string | n
   return null;
 };
 
-export const validatePasswordForm = (form: ChangePasswordForm): string | null => {
+export const validatePasswordForm = (
+  form: ChangePasswordForm,
+): string | null => {
   if (!form.currentPassword || !form.newPassword) {
     return "Заполните текущий и новый пароль";
   }
@@ -75,3 +90,52 @@ export const validatePasswordForm = (form: ChangePasswordForm): string | null =>
   }
   return null;
 };
+
+export type ProfileDetails = {
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  specialization?: string | null;
+  bio?: string | null;
+  status: string;
+  branches: UserWorkspaceBranch[];
+  groups?: UserWorkspaceGroup[];
+  permissions?: string[];
+  responsibilities?: string[];
+  createdAt: string;
+};
+
+export type ProfileSettings = UserNotificationSettings &
+  Partial<Pick<ProfileNotificationSettings, "leadReminders" | "paymentAlerts">>;
+
+export type ProfileGateway = {
+  getProfile: () => Promise<ProfileDetails>;
+  updateProfile: (payload: BaseUserProfileUpdate) => Promise<ProfileDetails>;
+  getNotificationSettings: () => Promise<ProfileSettings>;
+  updateNotificationSettings: (
+    payload: ProfileSettings,
+  ) => Promise<ProfileSettings>;
+  changePassword: (payload: {
+    currentPassword: string;
+    newPassword: string;
+  }) => Promise<unknown>;
+  getAvailability?: () => Promise<UserAvailability>;
+  updateAvailability?: (payload: UserAvailability) => Promise<UserAvailability>;
+};
+
+export function validateProfile(
+  profile: BaseUserProfileUpdate,
+): Partial<Record<keyof BaseUserProfileUpdate, string>> {
+  const errors: Partial<Record<keyof BaseUserProfileUpdate, string>> = {};
+  if (!profile.firstName.trim()) errors.firstName = "Укажите имя";
+  if (!profile.lastName.trim()) errors.lastName = "Укажите фамилию";
+  if (
+    !/^[0-9+()\-\s]{7,20}$/.test(profile.phone.trim()) ||
+    profile.phone.replace(/\D/g, "").length < 7
+  )
+    errors.phone = "Укажите корректный телефон";
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(profile.email.trim()))
+    errors.email = "Укажите корректный email";
+  return errors;
+}

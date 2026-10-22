@@ -1,3 +1,4 @@
+import { MotionDisclosure } from "../../../shared/motion/WorkspaceMotion";
 import PeriodFilter from "../ui/PeriodFilter";
 import {dateTime,isOverdue} from "../operations/operations.format";
 import LeadWorkspace from "../operations/LeadWorkspace";
@@ -67,13 +68,13 @@ const DispatcherLeadsPage: React.FC = () => {
           <span role="status" className="ml-auto text-xs tabular-nums text-muted-foreground">{leads.isError?"Данные недоступны":leads.isLoading?"Загрузка…":`Найдено: ${total}`}</span>
           <Button variant="ghost" size="sm" className="h-8 w-8 p-0" aria-label="Обновить лиды" disabled={leads.isFetching || !validDates} onClick={()=>{void leads.refetch();void queryClient.invalidateQueries(["dispatcher","company-summary"]);}}><RefreshCw className="h-3.5 w-3.5" /></Button>
         </div>
-        {filtersOpen && <div id="dispatcher-lead-filters" className={filtersClass}>
+        {filtersOpen && <MotionDisclosure id="dispatcher-lead-filters" className={filtersClass}>
           <FormField label="Статус"><NativeSelect value={status} onChange={e=>{setStatus(e.target.value);setPage(0);}}><option value="">Все статусы</option>{Object.entries(LEAD_STATUS_LABELS).map(([value,label])=><option key={value} value={value}>{label}</option>)}</NativeSelect></FormField>
           <FormField label="Требуют внимания"><NativeSelect value={attention} onChange={e=>setAttention(e.target.value)}><option value="">Все лиды</option><option value="UNASSIGNED">Без администратора</option><option value="OVERDUE">Просроченные задачи</option><option value="NO_CONTACT">Без контакта</option><option value="NO_ACTION">Без следующего шага</option></NativeSelect></FormField>
           <PeriodFilter label="Созданы за период" from={dateFrom} to={dateTo} onChange={(a,b)=>{setDateFrom(a);setDateTo(b);}}/>
           <FormField label="Сортировка"><NativeSelect aria-label="Сортировка лидов" value={sort} onChange={e=>setSort(e.target.value)}><option value="">Сначала новые</option><option value="OLDEST">Сначала старые</option><option value="NAME">По имени контакта</option><option value="DUE">Ближайший срок задачи</option></NativeSelect></FormField>
           <Button variant="ghost" size="sm" className="text-xs" onClick={resetFilters}>Сбросить фильтры</Button>
-        </div>}
+        </MotionDisclosure>}
         {!filtersOpen && (status || attention || dateFrom || dateTo) && <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2 text-xs text-muted-foreground">{status && <span>{leadStatusLabel(status)}</span>}{attention && <span>{ATTENTION_LABELS[attention]}</span>}{(dateFrom || dateTo) && <span>{dateFrom || "…"} — {dateTo || "…"}</span>}<button type="button" className="text-primary hover:underline" onClick={()=>setFiltersOpen(true)}>Изменить</button></div>}
         {!validDates ? <EmptyState title="Выберите период" description="Укажите корректные даты или сбросьте фильтры." action={<Button variant="secondary" onClick={resetFilters}>Сбросить фильтры</Button>} /> : leads.isError ? <ErrorState message="Не удалось загрузить лиды" onRetry={() => void leads.refetch()} /> : leads.isLoading ? <LoadingState label="Загрузка лидов…" /> : !items.length ? <EmptyState title={search || status || attention || dateFrom || dateTo ? "Заявки не найдены" : "Лидов пока нет"} description={search || status || attention || dateFrom || dateTo ? "Измените поисковый запрос или статус." : "Создайте первую заявку для выбранного филиала."} action={search || status || attention || dateFrom || dateTo ? <Button variant="secondary" onClick={resetFilters}>Сбросить фильтры</Button> : <Button disabled={!createBranchId} onClick={() => setShowCreateModal(true)}>Новый лид</Button>} /> : <>
           <Table aria-label="Лиды" className="min-w-[1100px]">

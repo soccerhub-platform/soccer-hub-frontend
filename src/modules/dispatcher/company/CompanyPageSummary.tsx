@@ -1,7 +1,7 @@
 import React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "../../../shared/ui";
-import { MetricCard } from "../ui/DispatcherPresentation";
+import { MetricCard, SummaryStrip } from "../ui/DispatcherPresentation";
 import { CompanyApi, CompanyKind, dateLabel } from "./company.api";
 import { metricAmounts, metricCount } from "./company.metrics";
 import { isValidPeriod } from "./company.filters";
@@ -45,13 +45,10 @@ export default function CompanyPageSummary({ kind, dateFrom, dateTo }: Props) {
     { title: "Без администратора", value: count("unassignedLeads"), note: "Все незавершённые заявки на сегодня", warning: count("unassignedLeads") > 0 },
     { title: "Просроченные задачи", value: count("overdueTasks"), note: "Все незавершённые заявки на сегодня", warning: count("overdueTasks") > 0 },
   ];
-  return <section aria-label="Сводная информация" className="flex min-w-0 flex-col gap-2">
-    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-      <p>Сводка · {branchId ? branches.find(branch => branch.branchId === branchId)?.name : "Вся компания"}{kind === "payments" ? ` · ${period}` : ""}</p>
-      {query.isError && <div role="alert" className="flex items-center gap-2"><span>Не удалось загрузить сводку</span><Button variant="ghost" size="sm" onClick={() => void query.refetch()}>Повторить</Button></div>}
-    </div>
-    <div className="grid min-w-0 grid-cols-2 overflow-hidden rounded-xl border border-border bg-background [&>*]:border-b [&>*]:border-r [&>*]:border-border sm:grid-cols-[repeat(var(--summary-columns),minmax(0,1fr))]" style={{ "--summary-columns": cards.length } as React.CSSProperties}>
+  return <>
+    <SummaryStrip label="Сводная информация" columns={cards.length} description={`${branchId ? branches.find(branch => branch.branchId === branchId)?.name : "Вся компания"}${kind === "payments" ? ` · ${period}` : ""}`}>
       {cards.map(card => <MetricCard key={card.title} {...card} tone={card.warning ? "warning" : "neutral"} loading={!ready || !query.isSuccess} />)}
-    </div>
-  </section>;
+    </SummaryStrip>
+    {query.isError && <div role="alert" className="flex items-center gap-2 text-xs text-muted-foreground"><span>Не удалось загрузить сводку</span><Button variant="ghost" size="sm" onClick={() => void query.refetch()}>Повторить</Button></div>}
+  </>;
 }

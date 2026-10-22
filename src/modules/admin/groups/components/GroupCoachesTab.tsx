@@ -242,13 +242,13 @@ const GroupCoachesTab: React.FC<Props> = ({ groupId, branchId: branchIdProp }) =
 
               <div className="space-y-1 text-xs text-slate-600">
                 <div className="font-medium text-slate-800">с {formatDate(coach.assignedFrom) ?? "не указано"}</div>
-                <div className="text-slate-400">{coach.assignedTo ? `до ${formatDate(coach.assignedTo)}` : "без даты окончания"}</div>
+                <div className="text-muted-foreground">{coach.assignedTo ? `до ${formatDate(coach.assignedTo)}` : "без даты окончания"}</div>
               </div>
 
               <div className="min-w-0">
                 <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="inline-flex items-center gap-1.5 font-medium text-slate-700"><Briefcase className="h-4 w-4 text-slate-400" />{coach.load?.weeklySessionsCount ?? 0} из {coach.load?.maxWeeklySessions ?? 12}</span>
-                  <span className="text-slate-400">{coach.load?.groupsCount ?? 1} гр.</span>
+                  <span className="inline-flex items-center gap-1.5 font-medium text-slate-700"><Briefcase className="h-4 w-4 text-muted-foreground" />{coach.load?.weeklySessionsCount ?? 0} из {coach.load?.maxWeeklySessions ?? 12}</span>
+                  <span className="text-muted-foreground">{coach.load?.groupsCount ?? 1} гр.</span>
                 </div>
                 <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
                   <div className={`h-full rounded-full ${coach.load?.status === "OVERLOADED" ? "bg-rose-500" : coach.load?.status === "HIGH" ? "bg-amber-500" : "bg-admin-600"}`} style={{ width: `${Math.min(coach.load?.percentage ?? 0, 100)}%` }} />
@@ -258,10 +258,10 @@ const GroupCoachesTab: React.FC<Props> = ({ groupId, branchId: branchIdProp }) =
               <div className="text-xs">
                 {coach.nextSession ? (
                   <Link to={`/admin/groups/${groupId}/sessions/${coach.nextSession.sessionId}`} className="group inline-flex items-start gap-2 font-medium text-slate-700 hover:text-admin-600">
-                    <CalendarDays className="mt-0.5 h-4 w-4 shrink-0 text-slate-400 group-hover:text-admin-600" />
-                    <span><span className="block">{formatDate(coach.nextSession.sessionDate)}</span><span className="mt-0.5 block text-slate-400">{coach.nextSession.startsAt.slice(0, 5)}{coach.nextSession.endsAt ? `–${coach.nextSession.endsAt.slice(0, 5)}` : ""}</span></span>
+                    <CalendarDays className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground group-hover:text-admin-600" />
+                    <span><span className="block">{formatDate(coach.nextSession.sessionDate)}</span><span className="mt-0.5 block text-muted-foreground">{coach.nextSession.startsAt.slice(0, 5)}{coach.nextSession.endsAt ? `–${coach.nextSession.endsAt.slice(0, 5)}` : ""}</span></span>
                   </Link>
-                ) : <span className="text-slate-400">Не запланировано</span>}
+                ) : <span className="text-muted-foreground">Не запланировано</span>}
               </div>
 
               <div className="md:justify-self-end">

@@ -1,5 +1,7 @@
+import AnimatedRouteOutlet from "../../shared/motion/AnimatedRouteOutlet";
+import NotificationBell from "../../shared/notifications/NotificationBell";
 import React from "react";
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
 import {
   CalendarDays,
   Clock3,
@@ -29,11 +31,11 @@ const CoachLayout: React.FC = () => {
           <div className="flex items-center gap-3">
             <BrandMark compact />
             <div>
-              <div className="heading-font ui-section-title">Soccer Hub</div>
+              <div className="heading-font ui-section-title">SkillFlow</div>
               <div className="text-xs text-slate-500">{user?.email ?? "Тренер"}</div>
             </div>
           </div>
-          <button
+          <div className="flex items-center gap-2"><NotificationBell role="COACH" /><button
             onClick={() => {
               logout();
               navigate("/login");
@@ -42,12 +44,12 @@ const CoachLayout: React.FC = () => {
           >
             <LogOut className="h-4 w-4" />
             Выйти
-          </button>
+          </button></div>
         </div>
       </header>
 
       <div className="mx-auto w-full max-w-4xl px-4 pb-24 pt-5">
-        {access.error ? <ErrorState message="Не удалось загрузить права доступа" onRetry={access.reload} /> : access.loading ? <LoadingState label="Загрузка прав…" /> : !access.canViewCurrent ? <ErrorState message="Руководитель не предоставил доступ к занятиям" onRetry={access.reload} /> : <>{access.readOnly && <p role="status" className="mb-4 text-sm text-muted-foreground">Доступен только просмотр занятий. Изменение посещаемости и отчётов отключено.</p>}<Outlet /></>}
+        {access.error ? <ErrorState message="Не удалось загрузить права доступа" onRetry={access.reload} /> : access.loading ? <LoadingState label="Загрузка прав…" /> : !access.canViewCurrent ? <ErrorState message="Руководитель не предоставил доступ к занятиям" onRetry={access.reload} /> : <>{access.readOnly && <p role="status" className="mb-4 text-sm text-muted-foreground">Доступен только просмотр занятий. Изменение посещаемости и отчётов отключено.</p>}<AnimatedRouteOutlet /></>}
       </div>
 
       <nav className="fixed bottom-0 left-0 right-0 border-t border-black/12 bg-white/95 px-3 py-2 backdrop-blur-sm">

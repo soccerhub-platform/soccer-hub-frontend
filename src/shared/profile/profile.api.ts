@@ -1,7 +1,5 @@
 import { apiClient } from "../api";
-import type {
-  UserNotificationSettings,
-} from "./foundation";
+import type { ProfileNotificationSettings } from "./foundation";
 
 export type ProfileScope = "admin" | "dispatcher";
 
@@ -36,7 +34,9 @@ export interface DispatcherProfileResponse {
   createdAt: string;
 }
 
-export type RoleProfileResponse = AdminProfileResponse | DispatcherProfileResponse;
+export type RoleProfileResponse =
+  | AdminProfileResponse
+  | DispatcherProfileResponse;
 
 export interface RoleProfileUpdateRequest {
   firstName: string;
@@ -58,15 +58,50 @@ export const RoleProfileApi = {
     apiClient.get<RoleProfileResponse>(`/${scope}/profile`, suppress),
 
   updateProfile: (scope: ProfileScope, payload: RoleProfileUpdateRequest) =>
-    apiClient.patch<RoleProfileResponse>(`/${scope}/profile`, payload, suppress),
+    apiClient.patch<RoleProfileResponse>(
+      `/${scope}/profile`,
+      payload,
+      suppress,
+    ),
 
   getNotificationSettings: (scope: ProfileScope) =>
-    apiClient.get<UserNotificationSettings>(`/${scope}/profile/notification-settings`, suppress),
+    apiClient.get<ProfileNotificationSettings>(
+      `/${scope}/profile/notification-settings`,
+      suppress,
+    ),
 
-  updateNotificationSettings: (scope: ProfileScope, payload: UserNotificationSettings) =>
-    apiClient.put<UserNotificationSettings>(`/${scope}/profile/notification-settings`, payload, suppress),
+  updateNotificationSettings: (
+    scope: ProfileScope,
+    payload: ProfileNotificationSettings,
+  ) =>
+    apiClient.put<ProfileNotificationSettings>(
+      `/${scope}/profile/notification-settings`,
+      payload,
+      suppress,
+    ),
 
   changePassword: (payload: ChangePasswordRequest) =>
-    apiClient.post<{ success: boolean }>("/auth/change-password", payload, suppress),
+    apiClient.post<{ success: boolean }>(
+      "/auth/change-password",
+      payload,
+      suppress,
+    ),
 };
 
+export function createRoleProfileGateway(
+  scope: ProfileScope,
+): import("./foundation").ProfileGateway {
+  return {
+    getProfile: () => RoleProfileApi.getProfile(scope),
+    updateProfile: (payload) => RoleProfileApi.updateProfile(scope, payload),
+    getNotificationSettings: () =>
+      RoleProfileApi.getNotificationSettings(scope),
+    updateNotificationSettings: (payload) =>
+      RoleProfileApi.updateNotificationSettings(scope, {
+        ...payload,
+        leadReminders: payload.leadReminders ?? true,
+        paymentAlerts: payload.paymentAlerts ?? true,
+      }),
+    changePassword: RoleProfileApi.changePassword,
+  };
+}

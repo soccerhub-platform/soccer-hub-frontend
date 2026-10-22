@@ -1,465 +1,859 @@
-import { permissionLabel } from "../useEmployeeAccess";
-import { Input } from "../ui";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import {
   Bell,
   Building2,
-  CheckCircle,
-  Badge,
+  Clock3,
+  Eye,
+  EyeOff,
   LockKeyhole,
   ShieldCheck,
-  CircleUserRound,
+  UserRound,
 } from "lucide-react";
 import { getApiErrorMessage } from "../api";
-import { useAuth } from "../AuthContext";
-import {
-  ChangePasswordForm,
-  UserNotificationSettings,
-  validatePasswordForm,
-} from "./foundation";
+import { readStoredUser, writeStoredUser } from "../auth-storage";
+import { permissionLabel } from "../useEmployeeAccess";
 import {
   Button,
-  FormField,
+  Checkbox,
+  EmptyState,
+  ErrorState,
+  Input,
   LoadingState,
-  PageShell as SharedPageShell,
-  SectionCard as SharedSectionCard,
-  PageHeader,
-  formControlClassName,
+  StatusBadge,
+  Textarea,
+  TimePicker,
+  ToggleGroup,
+  ToggleGroupItem,
 } from "../ui";
-import { ProfileScope, RoleProfileApi, RoleProfileResponse } from "./profile.api";
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "../ui/shadcn/field";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "../ui/shadcn/Table";
+import {
+  PageHeader,
+  PageShell,
+  SectionCard,
+  SummaryStrip,
+  MetricCard,
+} from "../operations/WorkspacePresentation";
+import {
+  BaseUserProfileUpdate,
+  ChangePasswordForm,
+  ProfileDetails,
+  ProfileGateway,
+  ProfileSettings,
+  UserAvailability,
+  validateAvailability,
+  validatePasswordForm,
+  validateProfile,
+} from "./foundation";
+import "./profile.css";
 
-type ProfileTheme = {
-  text: string;
-  border: string;
-  softBg: string;
-  button: string;
-  ring: string;
-};
-
-type UserProfilePageProps = {
-  scope: ProfileScope;
+type Props = {
+  api: ProfileGateway;
   roleLabel: string;
   roleDescription: string;
-  workspaceTitle: string;
   helpText: string;
-  theme: ProfileTheme;
-  presentation?: { PageShell: typeof SharedPageShell; SectionCard: typeof SharedSectionCard };
+  coach?: boolean;
 };
+const DAYS = [
+  ["MON", "Пн"],
+  ["TUE", "Вт"],
+  ["WED", "Ср"],
+  ["THU", "Чт"],
+  ["FRI", "Пт"],
+  ["SAT", "Сб"],
+  ["SUN", "Вс"],
+];
+const NOTIFICATIONS = [
+  [
+    "todaySessions",
+    "Тренировки на сегодня",
+    "Напоминания о предстоящих занятиях.",
+  ],
+  [
+    "overdueReports",
+    "Незакрытые отчёты",
+    "Занятия, по которым нужно заполнить отчёт.",
+  ],
+  [
+    "scheduleChanges",
+    "Изменения расписания",
+    "Переносы, отмены и другие изменения занятий.",
+  ],
+  [
+    "leadReminders",
+    "Задачи по лидам",
+    "Напоминания о следующем контакте и просроченных задачах.",
+  ],
+  [
+    "paymentAlerts",
+    "Оплаты и задолженность",
+    "События по платежам и напоминания о задолженности.",
+  ],
+] as const;
+const EMPTY_PASSWORD = {
+  currentPassword: "",
+  newPassword: "",
+  confirmPassword: "",
+};
+const toForm = (data: ProfileDetails): BaseUserProfileUpdate => ({
+  firstName: data.firstName ?? "",
+  lastName: data.lastName ?? "",
+  email: data.email ?? "",
+  phone: data.phone ?? "",
+  specialization: data.specialization ?? "",
+  bio: data.bio ?? "",
+});
+const same = (a: unknown, b: unknown) =>
+  JSON.stringify(a) === JSON.stringify(b);
 
-const SectionError: React.FC<{ message: string }> = ({ message }) => {
-  if (!message) return null;
+function Actions({
+  busy,
+  dirty,
+  onReset,
+  label,
+}: {
+  busy: boolean;
+  dirty: boolean;
+  onReset: () => void;
+  label: string;
+}) {
   return (
-    <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
-      {message}
+    <div className="profile-actions">
+      <span aria-live="polite">
+        {dirty ? "Есть несохранённые изменения" : "Все изменения сохранены"}
+      </span>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={busy || !dirty}
+          onClick={onReset}
+        >
+          Отменить
+        </Button>
+        <Button type="submit" disabled={busy || !dirty} isLoading={busy}>
+          {label}
+        </Button>
+      </div>
     </div>
   );
-};
+}
 
-const UserProfilePage: React.FC<UserProfilePageProps> = ({
-  scope,
+export default function UserProfilePage({
+  api,
   roleLabel,
   roleDescription,
-  workspaceTitle,
   helpText,
-  theme,
-  presentation,
-}) => {
-  const PageShell = presentation?.PageShell || SharedPageShell;
-  const SectionCard = presentation?.SectionCard || SharedSectionCard;
-  const compact = Boolean(presentation);
-  const ProfileHeading = compact ? "h2" : "h1";
-  const { user } = useAuth();
-  const [loading, setLoading] = useState(true);
-  const [savingProfile, setSavingProfile] = useState(false);
-  const [savingNotifications, setSavingNotifications] = useState(false);
-  const [savingPassword, setSavingPassword] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [profileRaw, setProfileRaw] = useState<RoleProfileResponse | null>(null);
-  const [sectionErrors, setSectionErrors] = useState({
-    profile: "",
-    notifications: "",
-    password: "",
-  });
-
-  const [profile, setProfile] = useState({
+  coach = false,
+}: Props) {
+  const [data, setData] = useState<ProfileDetails | null>(null);
+  const [form, setForm] = useState<BaseUserProfileUpdate>({
     firstName: "",
     lastName: "",
-    phone: "",
     email: "",
+    phone: "",
     specialization: "",
+    bio: "",
   });
-
-  const [notifications, setNotifications] = useState<UserNotificationSettings>({
+  const [settings, setSettings] = useState<ProfileSettings>({
     todaySessions: true,
     overdueReports: true,
     scheduleChanges: true,
   });
-
-  const [passwordForm, setPasswordForm] = useState<ChangePasswordForm>({
-    currentPassword: "",
-    newPassword: "",
-    confirmPassword: "",
+  const [savedSettings, setSavedSettings] = useState(settings);
+  const [availability, setAvailability] = useState<UserAvailability | null>(
+    null,
+  );
+  const [savedAvailability, setSavedAvailability] =
+    useState<UserAvailability | null>(null);
+  const [password, setPassword] = useState<ChangePasswordForm>(EMPTY_PASSWORD);
+  const [visiblePasswords, setVisiblePasswords] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [reload, setReload] = useState(0);
+  const [busy, setBusy] = useState({
+    profile: false,
+    notifications: false,
+    availability: false,
+    password: false,
   });
+  const [errors, setErrors] = useState({
+    profile: "",
+    notifications: "",
+    availability: "",
+    password: "",
+  });
+  const [fieldErrors, setFieldErrors] = useState<
+    ReturnType<typeof validateProfile>
+  >({});
+  const profileForm = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
-    let isMounted = true;
-
-    const load = async () => {
-      setLoading(true);
-      setError(null);
-      try {
-        const [profileData, notificationData] = await Promise.all([
-          RoleProfileApi.getProfile(scope),
-          RoleProfileApi.getNotificationSettings(scope),
-        ]);
-        if (!isMounted) return;
-        setProfileRaw(profileData);
-        setProfile({
-          firstName: profileData.firstName ?? "",
-          lastName: profileData.lastName ?? "",
-          phone: profileData.phone ?? "",
-          email: profileData.email ?? user?.email ?? "",
-          specialization: profileData.specialization ?? "",
-        });
-        setNotifications(notificationData);
-      } catch (err) {
-        if (!isMounted) return;
-        console.error(err);
-        setError(getApiErrorMessage(err, "Не удалось загрузить профиль"));
-      } finally {
-        if (isMounted) setLoading(false);
-      }
-    };
-
-    void load();
+    let active = true;
+    setLoading(true);
+    setLoadError("");
+    Promise.all([
+      api.getProfile(),
+      api.getNotificationSettings(),
+      api.getAvailability?.(),
+    ])
+      .then(([profile, notifications, times]) => {
+        if (!active) return;
+        setData(profile);
+        setForm(toForm(profile));
+        setSettings(notifications);
+        setSavedSettings(notifications);
+        setAvailability(times ?? null);
+        setSavedAvailability(times ?? null);
+      })
+      .catch((error) => {
+        if (active)
+          setLoadError(
+            getApiErrorMessage(error, "Не удалось загрузить профиль"),
+          );
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
     return () => {
-      isMounted = false;
+      active = false;
     };
-  }, [scope, user?.email]);
+  }, [api, reload]);
 
-  const initials = useMemo(() => {
-    return [profile.firstName, profile.lastName]
-      .map((part) => part.trim()[0])
-      .filter(Boolean)
-      .join("")
-      .toUpperCase();
-  }, [profile.firstName, profile.lastName]);
-
-  const workspaceItems = useMemo(() => {
-    if (!profileRaw) return [];
-    const branches = (profileRaw.branches ?? []).map((branch) => ({
-      title: branch.branchName,
-      description: `Филиал ID: ${branch.branchId}`,
-    }));
-    const rights =
-      scope === "admin"
-        ? (profileRaw as { permissions?: string[] }).permissions ?? []
-        : (profileRaw as { responsibilities?: string[] }).responsibilities ?? [];
-
-    if (rights.length > 0) {
-      branches.push({
-        title: scope === "admin" ? "Ключевые доступы" : "Зоны ответственности",
-        description: scope === "admin" ? rights.map(permissionLabel).join(", ") : rights.join(", "),
-      });
-    }
-    return branches;
-  }, [profileRaw, scope]);
-
-  const saveProfile = async () => {
-    setSectionErrors((prev) => ({ ...prev, profile: "" }));
-    if (!profile.firstName.trim() || !profile.lastName.trim()) {
-      setSectionErrors((prev) => ({ ...prev, profile: "Укажите имя и фамилию" }));
+  const clearError = (section: keyof typeof errors) =>
+    setErrors((previous) => ({ ...previous, [section]: "" }));
+  async function submitProfile(event: React.FormEvent) {
+    event.preventDefault();
+    clearError("profile");
+    const invalid = validateProfile(form);
+    setFieldErrors(invalid);
+    if (Object.keys(invalid).length) {
+      requestAnimationFrame(() =>
+        profileForm.current
+          ?.querySelector<HTMLInputElement>('[aria-invalid="true"]')
+          ?.focus(),
+      );
       return;
     }
-    if (!profile.phone.trim()) {
-      setSectionErrors((prev) => ({ ...prev, profile: "Укажите телефон" }));
-      return;
-    }
-    if (!profile.email.trim()) {
-      setSectionErrors((prev) => ({ ...prev, profile: "Укажите email" }));
-      return;
-    }
-
-    setSavingProfile(true);
+    setBusy((previous) => ({ ...previous, profile: true }));
     try {
-      const updated = await RoleProfileApi.updateProfile(scope, {
-        firstName: profile.firstName.trim(),
-        lastName: profile.lastName.trim(),
-        email: profile.email.trim(),
-        phone: profile.phone.trim(),
-        specialization: profile.specialization.trim() || undefined,
+      const updated = await api.updateProfile({
+        firstName: form.firstName.trim(),
+        lastName: form.lastName.trim(),
+        phone: form.phone.trim(),
+        email: form.email.trim().toLowerCase(),
+        specialization: form.specialization?.trim() ?? "",
+        ...(coach ? { bio: form.bio?.trim() ?? "" } : {}),
       });
-      setProfileRaw(updated);
-      setProfile({
-        firstName: updated.firstName ?? "",
-        lastName: updated.lastName ?? "",
-        phone: updated.phone ?? "",
-        email: updated.email ?? "",
-        specialization: updated.specialization ?? "",
-      });
+      setData(updated);
+      setForm(toForm(updated));
+      const auth = readStoredUser();
+      if (auth && auth.email !== updated.email)
+        writeStoredUser({ ...auth, email: updated.email });
       toast.success("Профиль сохранен");
-    } catch (err) {
-      setSectionErrors((prev) => ({
-        ...prev,
-        profile: getApiErrorMessage(err, "Не удалось сохранить профиль"),
+    } catch (error) {
+      setErrors((previous) => ({
+        ...previous,
+        profile: getApiErrorMessage(error, "Не удалось сохранить профиль"),
       }));
     } finally {
-      setSavingProfile(false);
+      setBusy((previous) => ({ ...previous, profile: false }));
     }
-  };
-
-  const saveNotifications = async () => {
-    setSectionErrors((prev) => ({ ...prev, notifications: "" }));
-    setSavingNotifications(true);
+  }
+  async function submitSettings(event: React.FormEvent) {
+    event.preventDefault();
+    clearError("notifications");
+    setBusy((previous) => ({ ...previous, notifications: true }));
     try {
-      const data = await RoleProfileApi.updateNotificationSettings(scope, notifications);
-      setNotifications(data);
-      toast.success("Уведомления сохранены");
-    } catch (err) {
-      setSectionErrors((prev) => ({
-        ...prev,
-        notifications: getApiErrorMessage(err, "Не удалось сохранить уведомления"),
+      const updated = await api.updateNotificationSettings(settings);
+      setSettings(updated);
+      setSavedSettings(updated);
+      toast.success("Настройки уведомлений сохранены");
+    } catch (error) {
+      setErrors((previous) => ({
+        ...previous,
+        notifications: getApiErrorMessage(
+          error,
+          "Не удалось сохранить уведомления",
+        ),
       }));
     } finally {
-      setSavingNotifications(false);
+      setBusy((previous) => ({ ...previous, notifications: false }));
     }
-  };
-
-  const changePassword = async () => {
-    setSectionErrors((prev) => ({ ...prev, password: "" }));
-    const passwordError = validatePasswordForm(passwordForm);
-    if (passwordError) {
-      setSectionErrors((prev) => ({ ...prev, password: passwordError }));
+  }
+  async function submitAvailability(event: React.FormEvent) {
+    event.preventDefault();
+    clearError("availability");
+    if (!availability || !api.updateAvailability) return;
+    const invalid = validateAvailability(availability);
+    if (invalid) {
+      setErrors((previous) => ({ ...previous, availability: invalid }));
       return;
     }
-    setSavingPassword(true);
+    setBusy((previous) => ({ ...previous, availability: true }));
     try {
-      await RoleProfileApi.changePassword({
-        currentPassword: passwordForm.currentPassword,
-        newPassword: passwordForm.newPassword,
-      });
-      setPasswordForm({ currentPassword: "", newPassword: "", confirmPassword: "" });
-      toast.success("Пароль обновлен");
-    } catch (err) {
-      setSectionErrors((prev) => ({
-        ...prev,
-        password: getApiErrorMessage(err, "Не удалось обновить пароль"),
+      const updated = await api.updateAvailability(availability);
+      setAvailability(updated);
+      setSavedAvailability(updated);
+      toast.success("Доступность сохранена");
+    } catch (error) {
+      setErrors((previous) => ({
+        ...previous,
+        availability: getApiErrorMessage(
+          error,
+          "Не удалось сохранить доступность",
+        ),
       }));
     } finally {
-      setSavingPassword(false);
+      setBusy((previous) => ({ ...previous, availability: false }));
     }
-  };
+  }
+  async function submitPassword(event: React.FormEvent) {
+    event.preventDefault();
+    clearError("password");
+    const invalid = validatePasswordForm(password);
+    if (invalid) {
+      setErrors((previous) => ({ ...previous, password: invalid }));
+      return;
+    }
+    setBusy((previous) => ({ ...previous, password: true }));
+    try {
+      await api.changePassword({
+        currentPassword: password.currentPassword,
+        newPassword: password.newPassword,
+      });
+      setPassword(EMPTY_PASSWORD);
+      setVisiblePasswords(false);
+      toast.success("Пароль обновлен");
+    } catch (error) {
+      setErrors((previous) => ({
+        ...previous,
+        password: getApiErrorMessage(error, "Не удалось обновить пароль"),
+      }));
+    } finally {
+      setBusy((previous) => ({ ...previous, password: false }));
+    }
+  }
 
-  if (loading) {
+  const heading = (
+    <PageHeader
+      title="Профиль"
+      description="Личные данные, рабочая зона, уведомления и безопасность учётной записи."
+    />
+  );
+  if (loading)
     return (
       <PageShell>
+        {heading}
         <LoadingState label="Загрузка профиля..." />
       </PageShell>
     );
-  }
-
-  if (error || !profileRaw) {
+  if (loadError || !data)
     return (
       <PageShell>
-        <SectionError message={error || "Не удалось загрузить профиль"} />
+        {heading}
+        <ErrorState
+          message={loadError || "Не удалось загрузить профиль"}
+          onRetry={() => setReload((value) => value + 1)}
+        />
       </PageShell>
     );
-  }
+  const branches = data.branches ?? [];
+  const groups = data.groups ?? [];
+  const rights = data.permissions ?? data.responsibilities ?? [];
+  const responsibilityLabels: Record<string, string> = {
+    CLUBS: "Клубы",
+    BRANCHES: "Филиалы",
+    ADMINS: "Администраторы",
+    ANALYTICS: "Аналитика",
+  };
+  const initials = [data.firstName, data.lastName]
+    .map((part) => part?.trim()[0])
+    .filter(Boolean)
+    .join("")
+    .toUpperCase();
+  const activeNotifications = NOTIFICATIONS.filter(
+    ([key]) => !coach || !["leadReminders", "paymentAlerts"].includes(key),
+  );
+  const profileDirty = !same(form, toForm(data));
 
   return (
-    <PageShell className={compact ? undefined : "max-w-6xl"}>
-      {compact && <PageHeader title="Профиль" description="Личные данные, уведомления и безопасность учётной записи." />}
-      <section className={`${compact ? "rounded-xl" : "rounded-2xl"} border ${theme.border} bg-background p-4 sm:p-5`}>
-        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          <div className="flex items-center gap-4">
-            <div className={`flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl text-lg font-semibold text-white ${theme.button}`}>
-              {initials || <CircleUserRound className="h-8 w-8" />}
-            </div>
-            <div className="min-w-0">
-              <ProfileHeading className="ui-detail-title">
-                {profile.firstName} {profile.lastName}
-              </ProfileHeading>
-              <div className="mt-1 truncate text-sm text-slate-500">{profile.email}</div>
-              <div className="mt-2 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">
-                <CheckCircle className="h-3.5 w-3.5" />
-                {profileRaw.status === "ACTIVE" ? "Активный пользователь" : profileRaw.status}
-              </div>
-            </div>
-          </div>
-          <div className={`rounded-xl ${theme.softBg} px-4 py-3`}>
-            <div className={`text-sm font-semibold ${theme.text}`}>{roleLabel}</div>
-            <div className="mt-1 max-w-md text-xs leading-5 text-slate-600">{roleDescription}</div>
+    <PageShell className="profile-workspace">
+      {heading}
+      <section className="profile-identity" aria-label="Учётная запись">
+        <div className="profile-avatar" aria-hidden="true">
+          {initials || <UserRound />}
+        </div>
+        <div className="min-w-0 flex-1">
+          <h2 className="ui-detail-title">
+            {data.firstName} {data.lastName}
+          </h2>
+          <p className="profile-email">{data.email}</p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <StatusBadge
+              tone={data.status === "ACTIVE" ? "success" : "neutral"}
+            >
+              {data.status === "ACTIVE"
+                ? "Активен"
+                : data.status === "INACTIVE"
+                  ? "Неактивен"
+                  : data.status}
+            </StatusBadge>
+            <span className="text-xs text-muted-foreground">{roleLabel}</span>
           </div>
         </div>
+        <p className="profile-role-description">{roleDescription}</p>
       </section>
-
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1fr_360px]">
+      <SummaryStrip columns={3} label="Мой кабинет">
+        <MetricCard
+          title="Филиалы"
+          value={branches.length}
+          note="В вашей рабочей зоне"
+        />
+        <MetricCard
+          title={coach ? "Группы" : "Доступы"}
+          value={coach ? groups.length : rights.length}
+          note={coach ? "Текущие назначения" : "Назначены для вашей роли"}
+        />
+        <MetricCard
+          title="Уведомления"
+          value={`${activeNotifications.filter(([key]) => savedSettings[key]).length} из ${activeNotifications.length}`}
+          note="Включённые категории"
+        />
+      </SummaryStrip>
+      <div className="profile-layout">
         <div className="flex min-w-0 flex-col gap-5">
           <SectionCard
             title="Основные данные"
-            icon={<Badge className={`h-5 w-5 ${theme.text}`} />}
+            description="Контакты используются для связи и входа в кабинет."
+            icon={<UserRound />}
           >
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <FormField label="Имя">
-                <Input
-                  value={profile.firstName}
-                  onChange={(event) => setProfile({ ...profile, firstName: event.target.value })}
-                  className={formControlClassName}
-                />
-              </FormField>
-              <FormField label="Фамилия">
-                <Input
-                  value={profile.lastName}
-                  onChange={(event) => setProfile({ ...profile, lastName: event.target.value })}
-                  className={formControlClassName}
-                />
-              </FormField>
-              <FormField label="Телефон">
-                <Input
-                  value={profile.phone}
-                  onChange={(event) => setProfile({ ...profile, phone: event.target.value })}
-                  className={formControlClassName}
-                />
-              </FormField>
-              <FormField label="Email">
-                <Input
-                  value={profile.email}
-                  onChange={(event) => setProfile({ ...profile, email: event.target.value })}
-                  className={formControlClassName}
-                />
-              </FormField>
-            </div>
-            <FormField label="Специализация" className="mt-3">
-              <Input
-                value={profile.specialization}
-                onChange={(event) => setProfile({ ...profile, specialization: event.target.value })}
-                className={formControlClassName}
-              />
-            </FormField>
-            <div className="mt-3">
-              <SectionError message={sectionErrors.profile} />
-            </div>
-            <Button
-              type="button"
-              isLoading={savingProfile}
-              onClick={saveProfile}
-              className={`mt-4 h-11 w-full ${theme.button}`}
+            <form
+              ref={profileForm}
+              aria-label="Основные данные"
+              noValidate
+              onSubmit={submitProfile}
             >
-              Сохранить профиль
-            </Button>
+              <fieldset disabled={busy.profile} className="min-w-0">
+                <FieldGroup className="profile-fields">
+                  {(
+                    [
+                      ["firstName", "Имя", "text", "given-name"],
+                      ["lastName", "Фамилия", "text", "family-name"],
+                      ["phone", "Телефон", "tel", "tel"],
+                      ["email", "Email", "email", "email"],
+                    ] as const
+                  ).map(([key, label, type, autoComplete]) => (
+                    <Field
+                      key={key}
+                      data-invalid={Boolean(fieldErrors[key]) || undefined}
+                    >
+                      <FieldLabel htmlFor={`profile-${key}`}>
+                        {label}
+                      </FieldLabel>
+                      <Input
+                        id={`profile-${key}`}
+                        name={key}
+                        type={type}
+                        autoComplete={autoComplete}
+                        required
+                        maxLength={key === "phone" ? 20 : 255}
+                        value={form[key]}
+                        aria-invalid={Boolean(fieldErrors[key]) || undefined}
+                        aria-describedby={
+                          fieldErrors[key] ? `profile-${key}-error` : undefined
+                        }
+                        onChange={(event) => {
+                          setForm((previous) => ({
+                            ...previous,
+                            [key]: event.target.value,
+                          }));
+                          setFieldErrors((previous) => ({
+                            ...previous,
+                            [key]: undefined,
+                          }));
+                        }}
+                      />
+                      <FieldError id={`profile-${key}-error`}>
+                        {fieldErrors[key]}
+                      </FieldError>
+                    </Field>
+                  ))}
+                  <Field className="sm:col-span-2">
+                    <FieldLabel htmlFor="profile-specialization">
+                      Специализация
+                    </FieldLabel>
+                    <Input
+                      id="profile-specialization"
+                      value={form.specialization}
+                      maxLength={coach ? 255 : 500}
+                      onChange={(event) =>
+                        setForm((previous) => ({
+                          ...previous,
+                          specialization: event.target.value,
+                        }))
+                      }
+                    />
+                    <FieldDescription>
+                      Направление работы или профессиональная специализация.
+                    </FieldDescription>
+                  </Field>
+                  {coach && (
+                    <Field className="sm:col-span-2">
+                      <FieldLabel htmlFor="profile-bio">О себе</FieldLabel>
+                      <Textarea
+                        id="profile-bio"
+                        rows={4}
+                        maxLength={1000}
+                        value={form.bio}
+                        onChange={(event) =>
+                          setForm((previous) => ({
+                            ...previous,
+                            bio: event.target.value,
+                          }))
+                        }
+                      />
+                      <FieldDescription>
+                        Опыт работы и подход к тренировкам. До 1 000 символов.
+                      </FieldDescription>
+                    </Field>
+                  )}
+                </FieldGroup>
+              </fieldset>
+              <FieldError>{errors.profile}</FieldError>
+              <Actions
+                busy={busy.profile}
+                dirty={profileDirty}
+                label="Сохранить профиль"
+                onReset={() => {
+                  setForm(toForm(data));
+                  setFieldErrors({});
+                  clearError("profile");
+                }}
+              />
+            </form>
           </SectionCard>
-
+          {coach && availability && (
+            <SectionCard
+              title="Доступность"
+              description="Укажите дни и время, когда вы доступны для занятий."
+              icon={<Clock3 />}
+            >
+              <form
+                aria-label="Доступность"
+                onSubmit={submitAvailability}
+                noValidate
+              >
+                <fieldset disabled={busy.availability} className="min-w-0">
+                  <FieldGroup>
+                    <Field>
+                      <span className="text-sm font-medium">Рабочие дни</span>
+                      <ToggleGroup
+                        type="multiple"
+                        aria-label="Рабочие дни"
+                        value={availability.days}
+                        onValueChange={(days) =>
+                          setAvailability(
+                            (previous) => previous && { ...previous, days },
+                          )
+                        }
+                        variant="outline"
+                        className="profile-days"
+                        disabled={busy.availability}
+                      >
+                        {DAYS.map(([key, label]) => (
+                          <ToggleGroupItem
+                            key={key}
+                            value={key}
+                            aria-label={label}
+                          >
+                            {label}
+                          </ToggleGroupItem>
+                        ))}
+                      </ToggleGroup>
+                    </Field>
+                    <div className="grid grid-cols-2 gap-3">
+                      <Field>
+                        <span className="text-sm font-medium">Начало</span>
+                        <TimePicker
+                          aria-label="Начало доступности"
+                          disabled={busy.availability}
+                          value={availability.timeFrom}
+                          onValueChange={(timeFrom) =>
+                            setAvailability(
+                              (previous) =>
+                                previous && { ...previous, timeFrom },
+                            )
+                          }
+                        />
+                      </Field>
+                      <Field>
+                        <span className="text-sm font-medium">Окончание</span>
+                        <TimePicker
+                          aria-label="Окончание доступности"
+                          disabled={busy.availability}
+                          value={availability.timeTo}
+                          onValueChange={(timeTo) =>
+                            setAvailability(
+                              (previous) => previous && { ...previous, timeTo },
+                            )
+                          }
+                        />
+                      </Field>
+                    </div>
+                    <FieldDescription>
+                      Часовой пояс: {availability.timezone}. Изменение
+                      доступности не переносит уже назначенные занятия.
+                    </FieldDescription>
+                  </FieldGroup>
+                </fieldset>
+                <FieldError>{errors.availability}</FieldError>
+                <Actions
+                  busy={busy.availability}
+                  dirty={!same(availability, savedAvailability)}
+                  label="Сохранить доступность"
+                  onReset={() => {
+                    setAvailability(savedAvailability);
+                    clearError("availability");
+                  }}
+                />
+              </form>
+            </SectionCard>
+          )}
           <SectionCard
             title="Уведомления"
-            icon={<Bell className={`h-5 w-5 ${theme.text}`} />}
+            description="Выберите события для уведомлений в кабинете. Настройки применяются к новым уведомлениям."
+            icon={<Bell />}
           >
-            {[
-              ["todaySessions", "Напоминать о тренировках на сегодня"],
-              ["overdueReports", "Показывать напоминания о незакрытых отчетах"],
-              ["scheduleChanges", "Сообщать об изменениях расписания"],
-            ].map(([key, label]) => (
-              <label key={key} className="flex items-center justify-between gap-3 border-t border-slate-100 py-3 first:border-t-0">
-                <span className="text-sm text-slate-800">{label}</span>
-                <Input
-                  type="checkbox"
-                  checked={notifications[key as keyof UserNotificationSettings]}
-                  onChange={(event) =>
-                    setNotifications({
-                      ...notifications,
-                      [key]: event.target.checked,
-                    })
-                  }
-                  className={`h-5 w-5 rounded-sm border-slate-300 ${theme.ring}`}
-                />
-              </label>
-            ))}
-            <SectionError message={sectionErrors.notifications} />
-            <Button
-              type="button"
-              isLoading={savingNotifications}
-              onClick={saveNotifications}
-              className={`mt-3 h-11 w-full ${theme.button}`}
-            >
-              Сохранить уведомления
-            </Button>
+            <form aria-label="Настройки уведомлений" onSubmit={submitSettings}>
+              <fieldset disabled={busy.notifications} className="min-w-0">
+                <legend className="sr-only">Категории уведомлений</legend>
+                <FieldGroup className="gap-0">
+                  {activeNotifications.map(([key, label, description]) => (
+                    <Field key={key} className="profile-notification">
+                      <div>
+                        <FieldLabel htmlFor={`notification-${key}`}>
+                          {label}
+                        </FieldLabel>
+                        <FieldDescription
+                          id={`notification-${key}-description`}
+                        >
+                          {description}
+                        </FieldDescription>
+                      </div>
+                      <Checkbox
+                        id={`notification-${key}`}
+                        checked={Boolean(settings[key])}
+                        aria-describedby={`notification-${key}-description`}
+                        disabled={busy.notifications}
+                        onCheckedChange={(checked) =>
+                          setSettings((previous) => ({
+                            ...previous,
+                            [key]: checked === true,
+                          }))
+                        }
+                      />
+                    </Field>
+                  ))}
+                </FieldGroup>
+              </fieldset>
+              <FieldError>{errors.notifications}</FieldError>
+              <Actions
+                busy={busy.notifications}
+                dirty={!same(settings, savedSettings)}
+                label="Сохранить настройки"
+                onReset={() => {
+                  setSettings(savedSettings);
+                  clearError("notifications");
+                }}
+              />
+            </form>
           </SectionCard>
         </div>
-
         <div className="flex min-w-0 flex-col gap-5">
           <SectionCard
-            title={workspaceTitle}
-            icon={<Building2 className={`h-5 w-5 ${theme.text}`} />}
+            title="Рабочая зона"
+            description="Филиалы и назначения, доступные вашей учётной записи."
+            icon={<Building2 />}
+            flush
           >
-            <div className="flex flex-col gap-2">
-              {workspaceItems.length === 0 ? (
-                <div className="rounded-xl bg-slate-50 px-3 py-3 text-xs text-slate-500">
-                  Данные рабочей зоны пока не получены.
+            {branches.length ? (
+              <ul className="profile-branches">
+                {branches.map((branch) => (
+                  <li key={branch.branchId}>
+                    <Building2 aria-hidden="true" />
+                    <span>{branch.branchName}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="p-4">
+                <EmptyState
+                  title="Филиалы не назначены"
+                  description="Для назначения филиала обратитесь к руководителю клуба."
+                />
+              </div>
+            )}
+            {rights.length > 0 && (
+              <div className="profile-rights">
+                <h4 className="text-xs font-semibold">
+                  {data.permissions ? "Права доступа" : "Зоны ответственности"}
+                </h4>
+                <ul>
+                  {rights.map((right) => (
+                    <li key={right}>
+                      {data.permissions
+                        ? permissionLabel(right)
+                        : (responsibilityLabels[right] ?? right)}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {coach && (
+              <div className="border-t border-border">
+                <div className="px-4 py-3 text-xs font-semibold">
+                  Мои группы
                 </div>
-              ) : (
-                workspaceItems.map((item) => (
-                  <div key={item.title} className="rounded-xl bg-slate-50 px-3 py-3">
-                    <div className="ui-section-title">{item.title}</div>
-                    <div className="mt-1 text-xs leading-5 text-slate-500">{item.description}</div>
+                {groups.length ? (
+                  <Table aria-label="Мои группы">
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Группа / филиал</TableHead>
+                        <TableHead>Роль</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {groups.map((group) => (
+                        <TableRow key={group.groupId}>
+                          <TableCell>
+                            <div>{group.groupName}</div>
+                            <div className="mt-1 text-muted-foreground">
+                              {group.branchName}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            {group.role === "MAIN"
+                              ? "Главный тренер"
+                              : group.role === "ASSISTANT"
+                                ? "Ассистент"
+                                : group.role || "Тренер"}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                ) : (
+                  <div className="px-4 pb-4 text-xs text-muted-foreground">
+                    Группы пока не назначены.
                   </div>
-                ))
-              )}
-            </div>
+                )}
+              </div>
+            )}
           </SectionCard>
-
           <SectionCard
             title="Безопасность"
-            icon={<LockKeyhole className={`h-5 w-5 ${theme.text}`} />}
+            description="Новый пароль должен содержать минимум 8 символов."
+            icon={<LockKeyhole />}
           >
-            <div className="flex flex-col gap-3">
-              <Input
-                type="password"
-                value={passwordForm.currentPassword}
-                onChange={(event) => setPasswordForm({ ...passwordForm, currentPassword: event.target.value })}
-                placeholder="Текущий пароль"
-                className={formControlClassName}
-              />
-              <Input
-                type="password"
-                value={passwordForm.newPassword}
-                onChange={(event) => setPasswordForm({ ...passwordForm, newPassword: event.target.value })}
-                placeholder="Новый пароль"
-                className={formControlClassName}
-              />
-              <Input
-                type="password"
-                value={passwordForm.confirmPassword}
-                onChange={(event) => setPasswordForm({ ...passwordForm, confirmPassword: event.target.value })}
-                placeholder="Повторите новый пароль"
-                className={formControlClassName}
-              />
-            </div>
-            <div className="mt-3">
-              <SectionError message={sectionErrors.password} />
-            </div>
-            <Button
-              type="button"
-              isLoading={savingPassword}
-              onClick={changePassword}
-              className={`mt-4 h-11 w-full ${theme.button}`}
+            <form
+              aria-label="Смена пароля"
+              noValidate
+              onSubmit={submitPassword}
             >
-              Обновить пароль
-            </Button>
-          </SectionCard>
-
-          <section className={`rounded-xl border ${theme.border} ${theme.softBg} p-4`}>
-            <div className="flex items-start gap-3">
-              <ShieldCheck className={`mt-0.5 h-5 w-5 shrink-0 ${theme.text}`} />
-              <div>
-                <div className={`text-sm font-semibold ${theme.text}`}>Доступ и права</div>
-                <div className="mt-1 text-sm leading-6 text-slate-600">{helpText}</div>
+              <fieldset disabled={busy.password} className="min-w-0">
+                <FieldGroup>
+                  {(
+                    [
+                      ["currentPassword", "Текущий пароль", "current-password"],
+                      ["newPassword", "Новый пароль", "new-password"],
+                      [
+                        "confirmPassword",
+                        "Повторите новый пароль",
+                        "new-password",
+                      ],
+                    ] as const
+                  ).map(([key, label, autoComplete]) => (
+                    <Field key={key}>
+                      <FieldLabel htmlFor={`profile-${key}`}>
+                        {label}
+                      </FieldLabel>
+                      <Input
+                        id={`profile-${key}`}
+                        name={key}
+                        type={visiblePasswords ? "text" : "password"}
+                        autoComplete={autoComplete}
+                        value={password[key]}
+                        onChange={(event) =>
+                          setPassword((previous) => ({
+                            ...previous,
+                            [key]: event.target.value,
+                          }))
+                        }
+                        required
+                      />
+                    </Field>
+                  ))}
+                </FieldGroup>
+              </fieldset>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="mt-2"
+                aria-pressed={visiblePasswords}
+                onClick={() => setVisiblePasswords((value) => !value)}
+              >
+                {visiblePasswords ? (
+                  <EyeOff aria-hidden="true" />
+                ) : (
+                  <Eye aria-hidden="true" />
+                )}
+                {visiblePasswords ? "Скрыть пароли" : "Показать пароли"}
+              </Button>
+              <FieldError>{errors.password}</FieldError>
+              <div className="profile-actions">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={
+                    busy.password || !Object.values(password).some(Boolean)
+                  }
+                  onClick={() => {
+                    setPassword(EMPTY_PASSWORD);
+                    setVisiblePasswords(false);
+                    clearError("password");
+                  }}
+                >
+                  Очистить
+                </Button>
+                <Button type="submit" isLoading={busy.password}>
+                  Обновить пароль
+                </Button>
               </div>
-            </div>
-          </section>
+            </form>
+          </SectionCard>
+          <SectionCard title="Доступ и права" icon={<ShieldCheck />}>
+            <p className="text-xs leading-6 text-muted-foreground">
+              {helpText}
+            </p>
+          </SectionCard>
         </div>
       </div>
     </PageShell>
   );
-};
-
-export default UserProfilePage;
+}

@@ -1,8 +1,9 @@
+import { settledAudit, openPage } from "./motion.helpers";
 import { test, expect, type Page, type TestInfo } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
 async function signIn(page: Page) {
-  await page.goto("/login");
+  await openPage(page, "/login");
   await page.getByLabel("Email", { exact: true }).fill(process.env.E2E_EMAIL || "");
   await page.getByLabel("Пароль", { exact: true }).fill(process.env.E2E_PASSWORD || "");
   const response = page.waitForResponse(r => r.url().endsWith("/auth/login") && r.request().method() === "POST");
@@ -17,7 +18,7 @@ async function signIn(page: Page) {
   await page.waitForURL(/\/admin\/dashboard/);
 }
 async function audit(page: Page, info: TestInfo, name: string) {
-  const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  const result = await settledAudit(page, () => new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze());
   expect(result.violations.map(v => ({ id: v.id, targets: v.nodes.map(n => n.target) }))).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.screenshot({ path: info.outputPath(name + ".png"), fullPage: true });
@@ -27,9 +28,9 @@ async function fixture(page: Page) {
   let trial: any = { id: "trial-one", status: "SCHEDULED", attendanceStatus: "UNMARKED", result: "PENDING", student: { id: "student", fullName: "Арсен Гизатов", age: 10, birthDate: "2016-05-10" }, lead: { id: "lead", fullName: "Алия Гизатова", phone: "+77001112233", email: "parent@example.test" }, session: { id: "session-current", date: "2026-09-12", startsAt: "2026-09-12T10:00:00", endsAt: "2026-09-12T11:00:00", status: "PLANNED" }, group: { id: gid, name: "Tangy Football" }, coach: { id: "coach", fullName: "Арсен Рахметулы" }, location: null, attendance: null, outcome: null, nextAction: null, capabilities: { canCancel: true, canReschedule: true, canMarkAttendance: true, canRecordResult: false } };
   const listItem = (t: any) => ({ id: t.id, status: t.status, attendanceStatus: t.attendanceStatus, result: t.result, studentName: t.student.fullName, leadName: t.lead.fullName, leadPhone: t.lead.phone, sessionDate: t.session.date, sessionStartsAt: t.session.startsAt, sessionEndsAt: t.session.endsAt, groupName: t.group.name, coachName: t.coach.fullName, nextActionType: t.nextAction?.type, nextActionAt: t.nextAction?.dueAt });
   const second = () => ({ ...trial, id: "trial-two", student: { ...trial.student, fullName: "Дамир Алиев" }, status: "COMPLETED", attendanceStatus: "ATTENDED", result: "FOLLOW_UP", nextAction: { type: "CALL", dueAt: "2026-09-12T07:00:00Z" }, outcome: { result: "FOLLOW_UP", coachFeedback: "Хорошая подготовка", recommendedGroupId: gid }, capabilities: { canCancel: false, canReschedule: false, canMarkAttendance: false, canRecordResult: true } });
-  await page.route("**/api/admin/trials?*", route => {
+  await page.route("**/api/admin/operations/trials?*", route => {
     const status = new URL(route.request().url()).searchParams.get("status");
-    const items = [listItem(trial), listItem(second())].filter(t => !status || t.status === status);
+    const items = [listItem(trial), listItem(second())].filter(t => !status || status === "all" || t.status === status);
     return route.fulfill({ json: { content: items, totalElements: items.length, totalPages: 1, number: 0, size: 20 } });
   });
   await page.route("**/api/admin/trials/trial-one", route => route.fulfill({ json: trial }));
@@ -41,7 +42,7 @@ async function fixture(page: Page) {
 test("trials: compact list, local filters, preview navigation, full record and return", async ({ page }, info) => {
   await signIn(page); await fixture(page);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
-  await page.goto("/admin/trials");
+  await openPage(page, "/admin/trials");
   await page.getByRole("button", { name: "Просмотр пробного: Арсен Гизатов", exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/trials$/);
   await expect(page.getByRole("dialog")).toContainText("Tangy Football");
@@ -51,7 +52,8 @@ test("trials: compact list, local filters, preview navigation, full record and r
   await expect(page.getByText("Срок контакта прошёл", { exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await page.getByRole("textbox", { name: "Поиск на текущей странице" }).fill("Арсен");
-  await page.getByRole("radio", { name: "Завершены", exact: true }).click();
+  await page.getByRole("combobox", { name: "Состояние пробного", exact: true }).click();
+  await page.getByRole("option", { name: "Завершено", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "Поиск на текущей странице" })).toHaveValue("");
   await page.getByRole("button", { name: "Просмотр пробного: Дамир Алиев", exact: true }).click();
   await page.getByRole("link", { name: "Полная карточка", exact: true }).click();
@@ -86,7 +88,7 @@ test("trials: attendance retry, result validation, follow-up and stale capabilit
     f.update({ result: "FOLLOW_UP", nextAction: { type: payload.nextActionType, dueAt: payload.nextActionAt }, outcome: { result: payload.result, coachFeedback: payload.coachFeedback } });
     return route.fulfill({ json: f.get() });
   });
-  await page.goto("/admin/trials/trial-one");
+  await openPage(page, "/admin/trials/trial-one");
   await page.getByRole("button", { name: "Отметить посещение", exact: true }).click();
   await page.getByRole("textbox", { name: /Комментарий/ }).fill("Активно участвовал");
   await audit(page, info, "attendance-modal");
@@ -127,7 +129,7 @@ test("trials: preview actions, reschedule alternatives, retry and cancellation v
     cancels++; expect(route.request().postDataJSON().reason).toBe("Ученик заболел");
     f.update({ status: "CANCELED", capabilities: { canCancel: false, canReschedule: false, canMarkAttendance: false, canRecordResult: false } }); return route.fulfill({ json: f.get() });
   });
-  await page.goto("/admin/trials"); await page.getByRole("button", { name: "Просмотр пробного: Арсен Гизатов", exact: true }).click();
+  await openPage(page, "/admin/trials"); await page.getByRole("button", { name: "Просмотр пробного: Арсен Гизатов", exact: true }).click();
   await page.getByRole("button", { name: "Действия с пробным", exact: true }).click(); await page.getByRole("menuitem", { name: "Перенести пробное", exact: true }).click();
   await expect(page.getByRole("dialog").last()).toContainText("Не удалось загрузить занятия");
   loadFail = false; await page.getByRole("button", { name: "Повторить", exact: true }).click();
@@ -151,7 +153,7 @@ test("trials: preview actions, reschedule alternatives, retry and cancellation v
 test("trials: real API read, responsive list and details without mutations", async ({ page }, info) => {
   await signIn(page);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
-  await page.goto("/admin/trials");
+  await openPage(page, "/admin/trials");
   await expect(page.getByText("Обновляем реестр…", { exact: true })).toHaveCount(0);
   await audit(page, info, "real-trials");
   const preview = page.getByRole("button", { name: /^Просмотр пробного:/ }).first();
@@ -168,8 +170,8 @@ test("trials: real API read, responsive list and details without mutations", asy
 test("trials: list retry, page correction and no-show completion", async ({ page }, info) => {
   await signIn(page); const f = await fixture(page);
   let fail = true;
-  await page.route("**/api/admin/trials?*", route => fail ? route.fulfill({ status: 503, json: { message: "Реестр временно недоступен" } }) : route.fallback());
-  await page.goto("/admin/trials?page=99");
+  await page.route("**/api/admin/operations/trials?*", route => fail ? route.fulfill({ status: 503, json: { message: "Реестр временно недоступен" } }) : route.fallback());
+  await openPage(page, "/admin/trials?page=99");
   await expect(page.getByText("Реестр временно недоступен", { exact: true })).toBeVisible();
   fail = false; await page.getByRole("button", { name: "Повторить", exact: true }).click();
   await expect(page).not.toHaveURL(/page=99/);

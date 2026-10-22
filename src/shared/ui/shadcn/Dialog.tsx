@@ -1,3 +1,4 @@
+import { motion, useReducedMotion } from "motion/react";
 import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
@@ -13,7 +14,7 @@ type DialogContentProps = React.ComponentPropsWithoutRef<typeof DialogPrimitive.
   closeDisabled?: boolean;
 };
 
-const DialogContent = React.forwardRef<React.ElementRef<typeof DialogPrimitive.Content>, DialogContentProps>(({ className, children, closeDisabled = false, ...props }, ref) => <DialogPortal><DialogOverlay /><DialogPrimitive.Content ref={ref} className={cn("fixed left-1/2 top-1/2 z-50 grid w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 rounded-2xl border border-black/10 bg-white p-6", className)} {...props}>{children}<DialogPrimitive.Close disabled={closeDisabled} className="absolute right-4 top-4 rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-950 focus:outline-hidden focus:ring-4 focus:ring-blue-100 disabled:pointer-events-none disabled:opacity-50"><X className="h-4 w-4" /><span className="sr-only">Закрыть</span></DialogPrimitive.Close></DialogPrimitive.Content></DialogPortal>);
+const DialogContent = React.forwardRef<React.ElementRef<typeof DialogPrimitive.Content>, DialogContentProps>(({ className, children, closeDisabled = false, ...props }, ref) => { const reduce = useReducedMotion(); return <DialogPortal><DialogOverlay /><DialogPrimitive.Content ref={ref} {...props} asChild><motion.div data-workspace-motion="dialog" initial={reduce ? false : { scale: 0.96 }} animate={{ scale: 1 }} transition={{ duration: reduce ? 0 : 0.24, ease: "easeOut" }} className={cn("fixed left-1/2 top-1/2 z-50 grid w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 rounded-2xl border border-black/10 bg-white p-6", className)}>{children}<DialogPrimitive.Close disabled={closeDisabled} className="absolute right-4 top-4 rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-950 focus:outline-hidden focus:ring-4 focus:ring-blue-100 disabled:pointer-events-none disabled:opacity-50"><X className="h-4 w-4" /><span className="sr-only">Закрыть</span></DialogPrimitive.Close></motion.div></DialogPrimitive.Content></DialogPortal>; });
 DialogContent.displayName = DialogPrimitive.Content.displayName;
 const DialogHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => <div className={cn("flex flex-col space-y-1.5 text-left", className)} {...props} />;
 const DialogTitle = React.forwardRef<React.ElementRef<typeof DialogPrimitive.Title>, React.ComponentPropsWithoutRef<typeof DialogPrimitive.Title>>(({ className, ...props }, ref) => <DialogPrimitive.Title ref={ref} className={cn("text-lg font-semibold text-[#1d1d1f]", className)} {...props} />);

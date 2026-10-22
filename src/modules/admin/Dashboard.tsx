@@ -1,3 +1,5 @@
+import { MetricValue } from "../../shared/motion/WorkspaceMotion";
+import { motion, useReducedMotion } from "motion/react";
 import { PageHeader, PageShell } from "./AdminPresentation";
 import React, { useEffect, useState } from "react";
 import { ArrowUpRight, Check, ChevronRight, CircleAlert, Clock3, Plus, RefreshCw, Users } from "lucide-react";
@@ -16,13 +18,17 @@ import { trialInterval, trialNextStep } from "./trials/trial.workspace";
 import TrialPreview from "./trials/TrialPreview";
 import "./dashboard.workspace.css";
 
+const MotionCard = motion.create(Card);
+const MotionLink = motion.create(Link);
+
 function Panel({ title, description, action, footer, children, className = "" }: {
   title: string; description: string; action?: React.ReactNode; footer?: React.ReactNode; children: React.ReactNode; className?: string;
 }) {
-  return <Card className={`dashboard-panel ${className}`}>
+  const reduce = useReducedMotion();
+  return <MotionCard data-workspace-motion="section" initial={reduce ? false : { y: 18 }} animate={{ y: 0 }} transition={{ duration: reduce ? 0 : 0.4, ease: "easeOut" }} className={`dashboard-panel ${className}`}>
     <CardHeader><div className="dashboard-panel-heading"><CardTitle>{title}</CardTitle>{action}</div><CardDescription>{description}</CardDescription></CardHeader>
     <CardContent>{children}</CardContent>{footer && <CardFooter>{footer}</CardFooter>}
-  </Card>;
+  </MotionCard>;
 }
 const TextLink = ({ to, children }: { to: string; children: React.ReactNode }) => <Link className="dashboard-link" to={to}>{children}<ArrowUpRight aria-hidden="true" className="size-3.5"/></Link>;
 const QuietEmpty = ({ title, text }: { title: string; text: string }) => <div className="dashboard-empty"><Check aria-hidden="true" className="size-5"/><strong>{title}</strong><p>{text}</p></div>;
@@ -148,8 +154,10 @@ function DashboardWorkspace({ branchId, branchName, date, now }: { branchId: str
 }
 
 function Metric({ title, value, note, to, delta }: { title: string; value: string; note: string; to: string; delta?: number }) {
-  const content = <><span>{title}</span><strong>{value}</strong><small>{note}{delta != null && delta !== 0 ? ` · ${delta > 0 ? "+" : ""}${dashboardNumber(delta)} к вчера` : ""}</small></>;
-  return to.startsWith("#") ? <a className="dashboard-metric" href={to}>{content}</a> : <Link className="dashboard-metric" to={to}>{content}</Link>;
+  const reduce = useReducedMotion();
+  const feedback = { whileHover: reduce ? undefined : { y: -3 }, whileTap: reduce ? undefined : { scale: 0.98 } };
+  const content = <><span>{title}</span><strong><MetricValue value={value} /></strong><small>{note}{delta != null && delta !== 0 ? ` · ${delta > 0 ? "+" : ""}${dashboardNumber(delta)} к вчера` : ""}</small></>;
+  return to.startsWith("#") ? <motion.a {...feedback} className="dashboard-metric" href={to}>{content}</motion.a> : <MotionLink {...feedback} className="dashboard-metric" to={to}>{content}</MotionLink>;
 }
 function SessionQuickView({ session, now, timezone, close }: { session: DashboardSession; now: number; timezone: string; close: () => void }) {
   const state = dashboardSessionState(session, now);

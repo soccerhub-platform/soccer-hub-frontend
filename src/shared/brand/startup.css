@@ -1,0 +1,59 @@
+/* Loaded directly by index.html so the brand appears before the React bundle. */
+html { background: #f5f5f7; }
+body { margin: 0; }
+.startup-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  min-height: 100dvh;
+  background: #f5f5f7;
+  color: #12243d;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  transition: opacity 420ms ease, visibility 420ms;
+}
+.startup-screen[hidden] { display: none; }
+.startup-screen::before {
+  content: "";
+  position: absolute;
+  width: min(120vw, 740px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, #e1efff 0%, #edf3fa 38%, transparent 68%);
+}
+.startup-content { position: relative; display: flex; flex-direction: column; align-items: center; padding: 24px; text-align: center; }
+.startup-emblem { position: relative; display: grid; place-items: center; width: 168px; height: 168px; margin-bottom: 30px; }
+.startup-orbit { position: absolute; inset: 0; border: 1px solid #0066cc20; border-radius: 50%; animation: brand-orbit 5s linear infinite; }
+.startup-orbit::before { content: ""; position: absolute; top: -3px; left: calc(50% - 3px); width: 6px; height: 6px; border-radius: 50%; background: #0066cc; box-shadow: 0 0 0 5px #0066cc0a; }
+.startup-orbit::after { content: ""; position: absolute; inset: 13px; border: 1px dashed #0066cc20; border-radius: 50%; }
+.startup-logo { width: 100px; height: 100px; filter: drop-shadow(0 14px 20px #0a254025); animation: brand-assemble 800ms cubic-bezier(.2,.75,.2,1) both; }
+.startup-wordmark { margin: 0; font-size: clamp(27px, 5vw, 34px); line-height: 1.2; font-weight: 750; letter-spacing: -1.3px; animation: brand-wordmark 650ms 180ms both; }
+.startup-wordmark span { color: #0066cc; }
+.startup-tagline { margin: 10px 0 0; color: #53647a; font-size: 11px; font-weight: 500; letter-spacing: 2px; text-transform: uppercase; animation: brand-wordmark 650ms 260ms both; }
+.startup-progress { width: 120px; height: 3px; margin: 32px 0 16px; overflow: hidden; border-radius: 10px; background: #dce4ee; }
+.startup-progress::after { content: ""; display: block; width: 45%; height: 100%; border-radius: inherit; background: #0066cc; animation: brand-loading 1.25s ease-in-out infinite; }
+.startup-status { margin: 0; max-width: 300px; color: #53647a; font-size: 12px; line-height: 1.7; }
+.startup-retry { margin-top: 16px; padding: 10px 16px; border: 1px solid #bac8d9; border-radius: 8px; background: #fff; color: #12243d; font: inherit; font-size: 12px; cursor: pointer; }
+.startup-retry:focus-visible { outline: 3px solid #0066cc; outline-offset: 3px; }
+.startup-screen[data-state="leaving"] { opacity: 0; visibility: hidden; pointer-events: none; }
+.startup-screen[data-state="leaving"] .startup-emblem { transform: scale(1.16); transition: transform 500ms cubic-bezier(.2,.75,.2,1); }
+#root[data-brand-reveal] { animation: brand-reveal 560ms cubic-bezier(.2,.75,.2,1) both; }
+.brand-loading { display: flex; min-height: 100dvh; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: #f5f5f7; color: #53647a; font-size: 12px; }
+.brand-loading .brand-mark { width: 56px; height: 56px; }
+.brand-loading .startup-progress { margin: 0; }
+@keyframes brand-assemble {
+  0% { transform: translateY(16px) rotate(-12deg) scale(.65); clip-path: inset(0 0 100% 0); }
+  55% { clip-path: inset(0); }
+  100% { transform: translateY(0) rotate(0) scale(1); clip-path: inset(0); }
+}
+@keyframes brand-wordmark { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes brand-orbit { to { transform: rotate(360deg); } }
+@keyframes brand-loading { 0% { transform: translateX(-110%); } 100% { transform: translateX(340%); } }
+@keyframes brand-reveal { from { clip-path: circle(0% at 50% 43%); } to { clip-path: circle(150% at 50% 43%); } }
+@media (prefers-reduced-motion: reduce) {
+  .startup-logo, .startup-orbit, .startup-wordmark, .startup-tagline, .startup-progress::after, #root[data-brand-reveal] { animation: none; }
+  .startup-screen, .startup-screen[data-state="leaving"] .startup-emblem { transition: none; transform: none; }
+  .startup-progress::after { width: 100%; opacity: .65; }
+}

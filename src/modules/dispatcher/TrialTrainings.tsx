@@ -75,13 +75,13 @@ const TrialTrainingsPage: React.FC = () => {
           <TableHeader><TableRow className="hover:bg-transparent"><TableHead>Дата</TableHead><TableHead>Клиент ID</TableHead><TableHead>Статус</TableHead></TableRow></TableHeader>
           <TableBody>
             {loading && (
-              <TableRow><TableCell colSpan={3} className="text-center text-sm text-slate-500">Загрузка...</TableCell></TableRow>
+              <TableRow><TableCell colSpan={3} className="text-center text-slate-500">Загрузка...</TableCell></TableRow>
             )}
             {!loading && filtered.map((training) => (
-              <TableRow key={training.id}><TableCell className="text-sm text-slate-900">{formatDate(training.date)}</TableCell><TableCell className="text-sm text-slate-900">{training.clientId}</TableCell><TableCell className="text-sm text-slate-900">{statusLabels[training.status]}</TableCell></TableRow>
+              <TableRow key={training.id}><TableCell className="text-slate-900">{formatDate(training.date)}</TableCell><TableCell className="text-slate-900">{training.clientId}</TableCell><TableCell className="text-slate-900">{statusLabels[training.status]}</TableCell></TableRow>
             ))}
             {!loading && filtered.length === 0 && (
-              <TableRow><TableCell colSpan={3} className="text-center text-sm text-slate-500">Нет записей</TableCell></TableRow>
+              <TableRow><TableCell colSpan={3} className="text-center text-slate-500">Нет записей</TableCell></TableRow>
             )}
           </TableBody>
         </Table>

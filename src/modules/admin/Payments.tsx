@@ -14,6 +14,7 @@ import { getApiErrorMessage } from "../../shared/api";
 import { Input, Textarea, NativeSelect, Button, Badge, DatePicker, EmptyState, ErrorState, LoadingState, ModalShell, StatusBadge, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../shared/ui";
 import { useAuth } from "../../shared/AuthContext";
 import { useAdminBranch } from "./BranchContext";
+import KaspiReconciliationPanel from "./payments/KaspiReconciliationPanel";
 import { ContractsApi } from "./contracts/contracts.api";
 import type {
   ContractPaymentItem,
@@ -214,6 +215,7 @@ const PaymentsPage: React.FC = () => {
         <MetricCard title="Сумма" value={formatAmount(summary.amount)} icon={<CreditCard />} tone="info" />
       </SummaryStrip>
 
+      {branchId && <KaspiReconciliationPanel branchId={branchId} />}
       <Registry label="Реестр платежей">
       <SectionCard
         title="Журнал платежей"
@@ -310,7 +312,7 @@ const PaymentsPage: React.FC = () => {
                 <TableCell><div className="text-sm"><div className="font-medium text-slate-900">{payment.contractNumber || payment.contractId}</div><div className="mt-1 text-xs text-slate-500">{payment.clientName || "Не указан"}</div></div></TableCell>
                 <TableCell><div className="font-semibold text-slate-900">{formatAmount(payment.amount, payment.currency)}</div><div className="mt-1 text-xs text-slate-500">{payment.comment || payment.externalReference || "Без комментария"}</div></TableCell>
                 <TableCell><div className="text-sm text-slate-700">{formatDateTime(payment.paidAt)}</div>{payment.status === "CANCELLED" && (payment.cancelReason || payment.cancelComment) ? <div className="mt-1 text-xs text-rose-700">Платеж отменен</div> : null}</TableCell>
-                <TableCell className="text-sm text-slate-600">{payment.recordedByName || payment.recordedBy || "Система"}</TableCell>
+                <TableCell className="text-slate-600">{payment.source === "KASPI_GATEWAY" ? "Подтверждено Kaspi" : payment.recordedByName || payment.recordedBy || "Система"}</TableCell>
                 <TableCell><div className="flex flex-wrap gap-2">
                   <ActionButton
                     icon={<Eye className="h-4 w-4" />}
@@ -375,7 +377,7 @@ const PaymentsPage: React.FC = () => {
             setCancelComment("");
             setModalError(null);
           }}
-          onCancelPayment={selectedPayment.status !== "CANCELLED" ? () => void handleCancelPayment() : undefined}
+          onCancelPayment={selectedPayment.status !== "CANCELLED" && selectedPayment.source !== "KASPI_GATEWAY" ? () => void handleCancelPayment() : undefined}
         />
       ) : null}
     </PageShell>
@@ -388,18 +390,9 @@ const ActionButton: React.FC<{
   onClick: () => void;
   danger?: boolean;
 }> = ({ icon, label, onClick, danger = false }) => (
-  <button
-    type="button"
-    onClick={onClick}
-    className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
-      danger
-        ? "border-rose-200 text-rose-700 hover:bg-rose-50"
-        : "border-slate-200 text-slate-700 hover:bg-slate-100"
-    }`}
-  >
-    {icon}
-    {label}
-  </button>
+  <Button type="button" variant={danger ? "danger" : "ghost"} size="sm" onClick={onClick}>
+    {icon}{label}
+  </Button>
 );
 
 const DetailBlock: React.FC<{ label: string; value: string }> = ({ label, value }) => (
@@ -480,7 +473,8 @@ const PaymentDetailsModal: React.FC<{
           <div className="mt-3 space-y-2 text-sm text-slate-700">
             <div>Номер чека / перевода: {payment.externalReference || "—"}</div>
             <div>Комментарий: {payment.comment || "—"}</div>
-            <div>Зафиксировал: {payment.recordedByName || payment.recordedBy || "Система"}</div>
+            <div>Подтверждение: {payment.source === "KASPI_GATEWAY" ? "Автоматически через Kaspi" : "Ручная запись"}</div>
+            <div>{payment.source === "KASPI_GATEWAY" ? "Инициировал" : "Зафиксировал"}: {payment.recordedByName || payment.recordedBy || "Система"}</div>
             <div className="text-xs text-slate-400">Служебный ID: {payment.id}</div>
           </div>
         </div>

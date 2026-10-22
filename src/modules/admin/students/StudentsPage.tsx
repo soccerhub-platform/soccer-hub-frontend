@@ -1,3 +1,4 @@
+import TablePagination from "../../../shared/ui/TablePagination";
 import { SummaryStrip, Registry, MetricCard, PageHeader, PageShell } from "../AdminPresentation";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { riskLabel } from './student.risk';
@@ -10,8 +11,6 @@ import {
   CalendarDays,
   CheckCircle,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
   CreditCard,
   FileText,
   MoreVertical,
@@ -596,43 +595,8 @@ const StudentsPage: React.FC = () => {
         )}
       </div>
 
-      <div className="flex flex-col gap-3 px-1 text-sm text-slate-700 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          Показано {totalElements === 0 ? 0 : page * pageSize + 1}-{Math.min(totalElements, page * pageSize + students.length)} из {totalElements} учеников
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            disabled={page <= 0}
-            aria-label="Предыдущая страница учеников"
-            onClick={() => setPage((value) => Math.max(0, value - 1))}
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:border-slate-300 disabled:text-slate-300"
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </button>
-          {Array.from({ length: Math.min(totalPages, 3) }, (_, index) => index).map((index) => (
-            <button
-              key={index}
-              type="button"
-              onClick={() => setPage(index)}
-              className={`flex h-9 min-w-9 items-center justify-center rounded-xl px-3 text-sm font-semibold transition ${
-                page === index ? "bg-admin-600 text-white" : "border border-slate-200 bg-white text-slate-600 hover:border-slate-300"
-              }`}
-            >
-              {index + 1}
-            </button>
-          ))}
-          <button
-            type="button"
-            disabled={page + 1 >= totalPages}
-            aria-label="Следующая страница учеников"
-            onClick={() => setPage((value) => value + 1)}
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:border-slate-300 disabled:text-slate-300"
-          >
-            <ChevronRight className="h-4 w-4" />
-          </button>
-        </div>
-      </div>
+      <TablePagination page={page} totalPages={totalPages} total={totalElements} pageSize={pageSize}
+        onChange={setPage} previousLabel="Предыдущая страница учеников" nextLabel="Следующая страница учеников" />
 
       </Registry>
 
@@ -678,12 +642,12 @@ const StudentRow: React.FC<{
       </div>
     </div></TableCell>
 
-    <TableCell className="text-sm">
+    <TableCell >
       <div className="font-semibold text-slate-900">{formatDate(student.createdAt)}</div>
       <div className="mt-1 text-xs text-slate-500 lg:hidden">Создан</div>
     </TableCell>
 
-    <TableCell className="min-w-0 text-sm">
+    <TableCell className="min-w-0">
       <button
         type="button"
         onClick={student.groupId ? onOpenGroup : undefined}
@@ -695,7 +659,7 @@ const StudentRow: React.FC<{
       <div className="mt-0.5 truncate text-xs text-slate-500">{student.coachName || "Тренер не указан"}</div>
     </TableCell>
 
-    <TableCell className="text-sm">
+    <TableCell >
       <div className={`font-semibold ${Number(student.outstandingAmount ?? 0) > 0 ? "text-rose-600" : "text-emerald-700"}`}>
         {paymentStatusLabel(student.paymentStatus) === "Нет договора" ? "—" : paymentStatusLabel(student.paymentStatus)}
       </div>
@@ -704,7 +668,7 @@ const StudentRow: React.FC<{
       </div>
     </TableCell>
 
-    <TableCell className="text-sm">
+    <TableCell >
       <div className="font-semibold text-slate-900">{formatDate(student.contractEndDate)}</div>
       {student.contractStatus ? (
         <div className={`mt-1 text-xs ${student.contractStatus === "EXPIRED" ? "text-rose-600" : "text-amber-800"}`}>
@@ -719,7 +683,7 @@ const StudentRow: React.FC<{
       {student.risks.length > 0 ? (
         student.risks.slice(0, 3).map((item) => <RiskBadge key={item.code} risk={item} />)
       ) : (
-        <span className="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-500">
+        <span className="inline-flex rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
           Нет рисков
         </span>
       )}

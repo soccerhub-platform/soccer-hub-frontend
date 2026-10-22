@@ -1,13 +1,47 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ru">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#12243d" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <title>Soccer Hub</title>
+    <link rel="stylesheet" href="/src/shared/brand/startup.css" />
+    <title>SkillFlow</title>
   </head>
   <body class="bg-gray-50">
-    <div id="root"></div>
+    <div id="app-startup" class="startup-screen" hidden role="status" aria-live="polite" aria-label="Загрузка SkillFlow">
+      <div class="startup-content">
+        <div class="startup-emblem" aria-hidden="true"><div class="startup-orbit"></div><img class="startup-logo" src="/favicon.svg" alt="" width="100" height="100" /></div>
+        <p class="startup-wordmark">Skill<span>Flow</span></p>
+        <p class="startup-tagline">Занятия. Команда. Развитие.</p>
+        <div class="startup-progress" aria-hidden="true"></div>
+        <p id="startup-status" class="startup-status">Готовим рабочее пространство…</p>
+        <button id="startup-retry" class="startup-retry" type="button" hidden>Повторить загрузку</button>
+      </div>
+    </div>
+    <div id="root" inert aria-hidden="true"></div>
+    <p id="startup-no-script" style="padding:24px;font:16px system-ui">Для работы SkillFlow включите JavaScript в браузере.</p>
+    <script>
+      (() => {
+        const screen = document.getElementById('app-startup');
+        screen.hidden = false;
+        document.getElementById('startup-no-script').remove();
+        screen.dataset.started = String(performance.now());
+        const retry = document.getElementById('startup-retry');
+        retry.addEventListener('click', () => location.reload());
+        const report = (message) => {
+          if (!screen.isConnected || screen.dataset.state === 'leaving') return;
+          document.getElementById('startup-status').textContent = message;
+          retry.hidden = false;
+        };
+        const slow = setTimeout(() => report('Загрузка занимает больше времени. Проверьте соединение или повторите попытку.'), 12000);
+        window.addEventListener('error', event => {
+          if (event.target instanceof HTMLScriptElement || event.target === window) report('Не удалось открыть приложение. Попробуйте загрузить его ещё раз.');
+        }, true);
+        window.addEventListener('unhandledrejection', () => report('Не удалось открыть приложение. Попробуйте загрузить его ещё раз.'));
+        window.addEventListener('skillflow:startup-complete', () => clearTimeout(slow), { once: true });
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

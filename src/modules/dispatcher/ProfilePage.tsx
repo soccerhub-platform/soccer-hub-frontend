@@ -1,25 +1,14 @@
-import React from "react";
-import { PageShell, SectionCard } from "./ui/DispatcherPresentation";
 import UserProfilePage from "../../shared/profile/UserProfilePage";
+import { createRoleProfileGateway } from "../../shared/profile/profile.api";
 
-const DispatcherProfilePage: React.FC = () => {
+const api = createRoleProfileGateway("dispatcher");
+export default function ProfilePage() {
   return (
     <UserProfilePage
-      scope="dispatcher"
-      presentation={{ PageShell, SectionCard }}
-      roleLabel="Руководитель"
-      roleDescription="Ведет клубы, филиалы, администраторов и поток заявок между филиалами."
-      workspaceTitle="Рабочая зона"
+      api={api}
+      roleLabel="Диспетчер"
+      roleDescription="Клубы, филиалы, сотрудники и распределение заявок."
       helpText="Доступ к филиалам и системные права назначаются владельцем клуба или системным администратором."
-      theme={{
-        text: "text-primary",
-        border: "border-border",
-        softBg: "bg-muted/30",
-        button: "bg-primary hover:bg-primary/90",
-        ring: "text-primary focus:ring-primary/20",
-      }}
     />
   );
-};
-
-export default DispatcherProfilePage;
+}

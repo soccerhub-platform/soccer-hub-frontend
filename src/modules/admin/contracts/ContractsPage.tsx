@@ -200,6 +200,7 @@ const ContractsPage: React.FC = () => {
             pageIndex: data.number,
             totalPages: data.totalPages,
             totalElements: data.totalElements,
+            pageSize: 20,
             onPageChange: (nextPage) => updateQuery("page", String(nextPage)),
           } : undefined}
         />

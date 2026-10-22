@@ -1,25 +1,14 @@
-import { PageShell, SectionCard } from "./AdminPresentation";
-import React from "react";
 import UserProfilePage from "../../shared/profile/UserProfilePage";
+import { createRoleProfileGateway } from "../../shared/profile/profile.api";
 
-const AdminProfilePage: React.FC = () => {
+const api = createRoleProfileGateway("admin");
+export default function ProfilePage() {
   return (
     <UserProfilePage
-      scope="admin"
-      presentation={{ PageShell, SectionCard }}
+      api={api}
       roleLabel="Администратор филиала"
-      roleDescription="Управляет лидами, группами, тренерами, расписанием и операционной аналитикой выбранного филиала."
-      workspaceTitle="Мой филиал"
-      helpText="Филиалы, роль и критичные права меняются через SUPER_ADMIN или владельца клуба."
-      theme={{
-        text: "text-primary",
-        border: "border-border",
-        softBg: "bg-muted/30",
-        button: "bg-primary hover:bg-primary/90",
-        ring: "text-primary focus:ring-primary/20",
-      }}
+      roleDescription="Лиды, группы, расписание и операционная работа филиала."
+      helpText="Филиалы и права доступа назначаются руководителем клуба или системным администратором."
     />
   );
-};
-
-export default AdminProfilePage;
+}

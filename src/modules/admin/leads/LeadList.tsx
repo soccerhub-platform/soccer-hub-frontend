@@ -32,14 +32,14 @@ export default function LeadList({leads, onPreview, onOpen, onPlan, onContact, o
   </button>;
   return <><div className="hidden md:block">
     <Table className="table-fixed"><caption className="sr-only">Лиды: контакт, стадия, следующее действие и ответственный</caption>
-      <TableHeader><TableRow className="bg-slate-50/80 hover:bg-slate-50"><TableHead className="w-[29%] text-slate-500 tracking-normal! normal-case!">Контакт / участник</TableHead><TableHead className="w-[20%] text-slate-500 tracking-normal! normal-case!">Стадия</TableHead><TableHead className="w-[27%] text-slate-500 tracking-normal! normal-case!">Следующее действие</TableHead><TableHead className="text-slate-500 tracking-normal! normal-case!">Ответственный</TableHead><TableHead className="w-12"><span className="sr-only">Действия</span></TableHead></TableRow></TableHeader>
+      <TableHeader><TableRow ><TableHead className="w-[29%]">Контакт / участник</TableHead><TableHead className="w-[20%]">Стадия</TableHead><TableHead className="w-[27%]">Следующее действие</TableHead><TableHead >Ответственный</TableHead><TableHead className="w-16"><span className="sr-only">Действия</span></TableHead></TableRow></TableHeader>
       <TableBody>{leads.map(lead => <TableRow key={lead.id} data-lead-id={lead.id} className="group">
         <TableCell className="py-3">{identity(lead)}<p className="ml-12 mt-1 max-w-full truncate text-[11px] text-slate-500" title={lead.participants.map(p => p.fullName).join(", ")}>{lead.participants.map(p => p.fullName).join(", ")}</p></TableCell>
         <TableCell className="py-3"><LeadStatusPill status={lead.status}/><span className="mt-1 block text-[11px] text-slate-500">{sourceLabel(lead.source)}</span></TableCell>
         <TableCell className="py-3">{task(lead)}</TableCell>
         <TableCell className="py-3"><span className="block truncate text-xs text-slate-600" title={lead.assignedAdmin?.name || ""}>{lead.assignedAdmin?.name || lead.assignedAdmin?.email || "Не назначен"}</span>
           {lead.work?.priority && lead.work.priority !== "NORMAL" && isActiveLead(lead) && <span className={`mt-1 flex items-center gap-1 text-[11px] ${lead.work.priority === "URGENT" ? "text-rose-700" : "text-amber-700"}`}><Flag className="h-3 w-3"/>{PRIORITY_LABELS[lead.work.priority]}</span>}
-        </TableCell><TableCell className="px-1 py-3">{menu(lead)}</TableCell>
+        </TableCell><TableCell >{menu(lead)}</TableCell>
       </TableRow>)}</TableBody>
     </Table></div>
     <div className="divide-y divide-slate-100 md:hidden">{leads.map(lead => <article key={lead.id} data-lead-id={lead.id} className="grid min-w-0 gap-3 p-4">

@@ -1,3 +1,4 @@
+import { settledAudit, openPage } from "./motion.helpers";
 import { test, expect, Page, TestInfo } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { businessDate, sessionTimestamp, sessionSearchRanges } from "../src/modules/admin/leads/lead.workspace";
@@ -5,7 +6,7 @@ import type { GroupApiModel } from "../src/modules/admin/groups/group.api";
 import type { AdminSessionListItem } from "../src/modules/admin/groups/session.api";
 
 async function auditDialog(page: Page, name: string, info: TestInfo) {
-  const result = await new AxeBuilder({page}).withTags(["wcag2a","wcag2aa","wcag21aa"]).analyze();
+  const result = await settledAudit(page, () => new AxeBuilder({page}).withTags(["wcag2a","wcag2aa","wcag21aa"]).analyze());
   expect.soft(result.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)})),name).toEqual([]);
   await page.screenshot({path:info.outputPath(`${name}.png`),fullPage:true});
   await info.attach(name,{path:info.outputPath(`${name}.png`),contentType:"image/png"});
@@ -27,7 +28,7 @@ test.afterEach(async ({request}, info) => {
 
 async function login(page: Page) {
   if (!process.env.E2E_EMAIL || !process.env.E2E_PASSWORD) throw new Error("Set E2E_EMAIL and E2E_PASSWORD for a local test account.");
-  await page.goto("/login");
+  await openPage(page, "/login");
   await page.getByLabel("Email", {exact:true}).fill(process.env.E2E_EMAIL);
   await page.getByLabel("Пароль", {exact:true}).fill(process.env.E2E_PASSWORD);
   const responsePromise = page.waitForResponse(r => r.url().endsWith("/auth/login") && r.request().method() === "POST");
@@ -42,8 +43,12 @@ async function login(page: Page) {
   await page.waitForURL(/\/admin\//);
   if (page.url().includes("branch-select") && branches.length > 1) await page.getByRole("button").filter({hasText:branches[0].name}).click();
   await page.waitForURL(/\/admin\/dashboard/);
-  await page.goto("/admin/leads");
+  await openPage(page, "/admin/leads");
   await expect(page.getByText(/^Найдено:/)).toBeVisible();
+  // Audit settled text contrast after the entrance animation.
+  await expect(page.locator("#lead-metrics .admin-metric").last()).toHaveCSS("opacity", "1");
+  const leadView = page.locator("[data-lead-view]");
+  if (await leadView.count()) await expect(leadView).toHaveCSS("opacity", "1");
   return {auth, branches};
 }
 
@@ -73,7 +78,7 @@ test("workspace: search, views, preview, accessibility and layout", async ({page
     return {ttfbMs:Math.round(nav.responseStart-nav.requestStart),domContentLoadedMs:Math.round(nav.domContentLoadedEventEnd),loadMs:Math.round(nav.loadEventEnd),firstContentfulPaintMs:Math.round(performance.getEntriesByName("first-contentful-paint")[0]?.startTime || 0)};
   });
   console.info("Local navigation after login",info.project.name,JSON.stringify(timing));
-  const axe = await new AxeBuilder({page}).withTags(["wcag2a","wcag2aa","wcag21aa"]).analyze();
+  const axe = await settledAudit(page, () => new AxeBuilder({page}).withTags(["wcag2a","wcag2aa","wcag21aa"]).analyze());
   await info.attach("axe-list", {body:JSON.stringify(axe.violations,null,2),contentType:"application/json"});
   expect.soft(axe.violations.map(v=>({id:v.id,impact:v.impact,nodes:v.nodes.map(n=>n.target)}))).toEqual([]);
   const first = page.locator("[data-lead-id]:visible").first();
@@ -82,7 +87,7 @@ test("workspace: search, views, preview, accessibility and layout", async ({page
     await expect(page.getByRole("dialog")).toBeVisible();
     await expect(page.getByRole("button", {name:"Полная карточка",exact:true})).toBeVisible();
     await page.screenshot({path:info.outputPath("lead-preview.png"),fullPage:true});
-    const axePreview = await new AxeBuilder({page}).withTags(["wcag2a","wcag2aa","wcag21aa"]).analyze();
+    const axePreview = await settledAudit(page, () => new AxeBuilder({page}).withTags(["wcag2a","wcag2aa","wcag21aa"]).analyze());
     expect.soft(axePreview.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)}))).toEqual([]);
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -172,13 +177,13 @@ test("new workflow: validation, contact, persistence, conflict and completion", 
   const id = created.primaryLeadId || created.leadIds?.[0];
   expect(id).toBeTruthy();
   await info.attach("test-lead", {body:JSON.stringify({id,name}),contentType:"application/json"});
-  await page.goto(`/admin/leads/${id}`);
+  await openPage(page, `/admin/leads/${id}`);
   await expect(page.getByRole("button",{name:"План работы",exact:true})).toBeVisible();
-  const detailAxe = await new AxeBuilder({page}).withTags(["wcag2a","wcag2aa","wcag21aa"]).analyze();
+  const detailAxe = await settledAudit(page, () => new AxeBuilder({page}).withTags(["wcag2a","wcag2aa","wcag21aa"]).analyze());
   expect.soft(detailAxe.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)}))).toEqual([]);
   await page.getByRole("button",{name:"План работы",exact:true}).click();
   dialog = page.getByRole("dialog");
-  const planAxe = await new AxeBuilder({page}).withTags(["wcag2a","wcag2aa","wcag21aa"]).analyze();
+  const planAxe = await settledAudit(page, () => new AxeBuilder({page}).withTags(["wcag2a","wcag2aa","wcag21aa"]).analyze());
   expect.soft(planAxe.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)}))).toEqual([]);
   await dialog.getByLabel("Следующее действие", {exact:true}).fill("Согласовать пробное");
   await dialog.getByRole("button",{name:"Сохранить",exact:true}).click();
@@ -264,7 +269,7 @@ test("new workflow: validation, contact, persistence, conflict and completion", 
   await expect(dialog.getByRole("button",{name:"Далее",exact:true})).toBeDisabled();
   await dialog.getByRole("combobox",{name:"Группа",exact:true}).click();
   await page.getByRole("option",{name:chosen!.group.name,exact:true}).click();
-  const trialAxe = await new AxeBuilder({page}).withTags(["wcag2a","wcag2aa","wcag21aa"]).analyze();
+  const trialAxe = await settledAudit(page, () => new AxeBuilder({page}).withTags(["wcag2a","wcag2aa","wcag21aa"]).analyze());
   expect.soft(trialAxe.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)}))).toEqual([]);
   await dialog.getByRole("button",{name:"Далее",exact:true}).click();
   await expect(dialog.locator('input[type="date"]')).toHaveValue(chosen!.session.sessionDate);
@@ -284,7 +289,7 @@ test("new workflow: validation, contact, persistence, conflict and completion", 
   expect(updated.currentTrials.some((t:{id:string})=>t.id===trialId)).toBe(true);
   expect(updated.status).toBe("TRIAL_SCHEDULED");
   // Preferences are independent of qualification and must preserve booked participant identities.
-  await page.goto(`/admin/leads/${id}`);
+  await openPage(page, `/admin/leads/${id}`);
   await page.getByRole("button",{name:"Редактировать пожелания",exact:true}).click();
   dialog = page.getByRole("dialog");
   await dialog.getByLabel("Пожелания и ограничения",{exact:true}).fill("QA: только вечер, рядом с домом");
@@ -301,7 +306,7 @@ test("new workflow: validation, contact, persistence, conflict and completion", 
   expect(afterPreferences.currentTrials).toEqual(updated.currentTrials);
   const stalePreferences = await page.request.patch(`/api/admin/leads/${id}/preferences`,{headers,data:{version:updated.work.version,preferredDays:[],timePreference:null,experience:"",notes:""}});
   expect(stalePreferences.status()).toBe(409);
-  await page.goto(`/admin/trials/${trialId}`);
+  await openPage(page, `/admin/trials/${trialId}`);
   {
     await auditDialog(page,"trial-detail",info);
     await page.getByRole("button",{name:"Действия",exact:true}).click();
@@ -334,7 +339,7 @@ test("new workflow: validation, contact, persistence, conflict and completion", 
     expect((await result.json()).status).toBe("CANCELED");
     await expect(page.getByRole("dialog")).toHaveCount(0);
     // A stale deep link must explain the state change without exposing a submit action.
-    await page.goto(`/admin/trials/${trialId}?drawer=reschedule`);
+    await openPage(page, `/admin/trials/${trialId}?drawer=reschedule`);
     await expect(page.getByRole("dialog").getByRole("alert")).toContainText("Это действие недоступно в текущем состоянии пробного.");
     await expect(page.getByRole("dialog").getByRole("button",{name:"Перенести пробное",exact:true})).toHaveCount(0);
     await page.getByRole("dialog").getByRole("button",{name:"Закрыть",exact:true}).first().click();
@@ -342,7 +347,7 @@ test("new workflow: validation, contact, persistence, conflict and completion", 
     await expect(page.getByRole("dialog")).toHaveCount(0);
   }
   await info.attach("test-trial",{body:JSON.stringify({leadId:id,trialId,status:"CANCELED"}),contentType:"application/json"});
-  await page.goto(`/admin/leads/${id}`);
+  await openPage(page, `/admin/leads/${id}`);
   await page.getByRole("button",{name:"Оформить без пробного",exact:true}).click();
   dialog = page.getByRole("dialog");
   const conversionResponse = page.waitForResponse(r=>r.url().endsWith(`/leads/${id}/convert`) && r.request().method()==="POST");
@@ -404,7 +409,7 @@ test("preferences form: retry, clear, reload and closed state", async ({page}, i
     lead = {...lead,...payload,preferredDays:payload.preferredDays.join(","),work:{...lead.work,version:lead.work.version+1},qualificationData:{...lead.qualificationData,...payload,preferredDays:payload.preferredDays.join(",")}};
     await route.fulfill({json:lead});
   });
-  await page.goto(`/admin/leads/${record.id}`);
+  await openPage(page, `/admin/leads/${record.id}`);
   await page.getByRole("button",{name:"Редактировать пожелания",exact:true}).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Пожелания и ограничения",{exact:true}).fill("QA новые пожелания");
@@ -455,7 +460,7 @@ test("sessions calendar: dates, filters, views, errors and responsive accessibil
     const base = {scheduleId:"schedule",sessionDate:"2026-09-12",startsAt:"2026-09-12T15:00:00",endsAt:"2026-09-12T16:00:00",location:{id:"place",name:"QA Арена"},coaches:[{id:"coach",fullName:"QA Тренер",role:"MAIN"}],participantsCount:8,attendance:{total:8,marked:0,presentLike:0},capabilities:{canOpenAttendance:true}};
     await route.fulfill({json:{groupId,from:qs.get("from"),to:qs.get("to"),items:inside ? [{...base,id:"planned",status:"PLANNED",effectiveStatus:"PLANNED"},{...base,id:"cancelled",startsAt:"2026-09-12T16:00:00",endsAt:"2026-09-12T17:00:00",status:"CANCELLED",effectiveStatus:"CANCELLED",cancelReason:"QA Погода"}] : []}});
   });
-  await page.goto("/admin/schedule?date=2026-09-12");
+  await openPage(page, "/admin/schedule?date=2026-09-12");
   await expect(page.getByRole("heading",{name:"Занятия",exact:true})).toBeVisible();
   await expect(page.locator("[data-session-id]")).toHaveCount(1);
   await page.getByRole("button",{name:"Показать отменённые",exact:true}).click();
@@ -503,7 +508,7 @@ test("admin navigation: primary sections load without JavaScript errors or page 
   page.on("response", r => {if(r.status() >= 400 && r.url().includes("/api/")) failed.push(`${r.status()} ${new URL(r.url()).pathname}`);});
   for (const section of ["dashboard", "trials", "clients", "students", "groups", "schedule", "coaches", "contracts", "payments", "profile"]) {
     await test.step(section, async () => {
-      await page.goto(`/admin/${section}`);
+      await openPage(page, `/admin/${section}`);
       await expect(page.getByRole("main")).toBeVisible();
       await page.waitForLoadState("networkidle");
       await expect(page).toHaveURL(new RegExp(`/admin/${section}`));

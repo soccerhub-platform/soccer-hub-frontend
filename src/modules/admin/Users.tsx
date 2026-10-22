@@ -62,7 +62,7 @@ const UsersPage: React.FC = () => {
             <TableBody>
               {users.map((user) => (
                 <TableRow key={user.id}>
-                  <TableCell className="whitespace-nowrap font-mono text-xs text-slate-500">{user.id}</TableCell>
+                  <TableCell className="whitespace-nowrap font-mono text-slate-500">{user.id}</TableCell>
                   <TableCell className="whitespace-nowrap font-medium text-slate-900">{user.username}</TableCell>
                   <TableCell className="whitespace-nowrap text-slate-700">{roleLabels[user.role] ?? user.role}</TableCell>
                   <TableCell>

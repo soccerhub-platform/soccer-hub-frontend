@@ -858,17 +858,6 @@
   }
   .calendar-session-list table {
     min-width: 780px;
-    font-size: 12px;
-  }
-  .calendar-session-list th {
-    text-transform: uppercase;
-    color: var(--calendar-muted);
-    font-size: 10px;
-    font-weight: 500;
-    padding: 12px 8px;
-  }
-  .calendar-session-list td {
-    padding: 8px;
   }
   .calendar-session-list tbody tr[data-selected='true'] {
     background: var(--calendar-info-bg);
@@ -877,7 +866,7 @@
     color: var(--calendar-muted);
   }
   .calendar-session-list .calendar-list-date td {
-    padding: 18px 8px 10px;
+    padding: 16px 16px 10px;
   }
   .calendar-list-date td > div {
     display: flex;
@@ -1103,13 +1092,6 @@
     table-layout: fixed;
     width: 100%;
   }
-  .trial-desktop-list th {
-    text-transform: none;
-    letter-spacing: normal;
-    font-size: 12px;
-    background: var(--admin-sidebar);
-    color: var(--trial-muted);
-  }
   .trial-desktop-list th:nth-child(1) {
     width: 24%;
   }
@@ -1121,11 +1103,6 @@
   }
   .trial-desktop-list th:last-child {
     width: 44px;
-  }
-  .trial-desktop-list td {
-    padding-top: 12px;
-    padding-bottom: 12px;
-    vertical-align: top;
   }
   .trial-desktop-list tr[data-selected='true'] {
     background: var(--admin-primary-soft);

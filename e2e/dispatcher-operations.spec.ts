@@ -1,3 +1,4 @@
+import { settledAudit, openPage } from "./motion.helpers";
 import {test,expect,type Page} from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 const id="00000000-0000-0000-0000-000000000001";
@@ -44,17 +45,17 @@ async function fixture(page:Page) {
  return {requests,writes,setConflict:(value:boolean)=>{conflict=value;}};
 }
 async function audit(page:Page) {
- const result=await new AxeBuilder({page}).withTags(["wcag2a","wcag2aa","wcag21aa"]).analyze();
+ const result=await settledAudit(page, () => new AxeBuilder({page}).withTags(["wcag2a","wcag2aa","wcag21aa"]).analyze());
  expect(result.violations.map(v=>({id:v.id,targets:v.nodes.map(n=>n.target)}))).toEqual([]);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
 }
 test("dispatcher processes: scoped tables and accessible empty states",async({page})=>{
  await fixture(page);const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));
- for(const path of ["tasks","trial-trainings","capacity","reports"]){await page.goto(`/dispatcher/${path}`);await expect(page.getByRole("heading",{level:1})).toBeVisible();await expect(page.getByText(/^(Загрузка.*…|Подготовка отчёта…)$/)).toHaveCount(0);await audit(page);}
+ for(const path of ["tasks","trial-trainings","capacity","reports"]){await openPage(page, `/dispatcher/${path}`);await expect(page.getByRole("heading",{level:1})).toBeVisible();await expect(page.getByText(/^(Загрузка.*…|Подготовка отчёта…)$/)).toHaveCount(0);await audit(page);}
  expect(errors).toEqual([]);
 });
 test("dispatcher lead: transfer reason, business deadline and conflict preserves inputs",async({page})=>{
- const f=await fixture(page);await page.goto(`/dispatcher/leads?open=${id}`);const modal=page.getByRole("dialog");
+ const f=await fixture(page);await openPage(page, `/dispatcher/leads?open=${id}`);const modal=page.getByRole("dialog");
  await modal.getByLabel("Причина передачи").fill("Назначение ответственного");await modal.getByRole("button",{name:"Передать лид",exact:true}).click();
  await expect.poll(()=>f.writes.length).toBe(1);expect(f.writes[0].body).toEqual({branchId,adminId,version:2,reason:"Назначение ответственного"});
  // Routing increments the workspace version and remounts both forms after refetch.
@@ -65,18 +66,18 @@ test("dispatcher lead: transfer reason, business deadline and conflict preserves
  f.setConflict(false);await modal.getByRole("button",{name:"Сохранить",exact:true}).click();await expect(modal.getByRole("alert")).toHaveCount(0);await page.keyboard.press("Escape");await expect(modal).toHaveCount(0);
 });
 test("dispatcher contracts: contact with promised payment persists owner and dates",async({page})=>{
- const f=await fixture(page);await page.goto(`/dispatcher/contracts?open=${id}`);const modal=page.getByRole("dialog");
+ const f=await fixture(page);await openPage(page, `/dispatcher/contracts?open=${id}`);const modal=page.getByRole("dialog");
  await modal.getByRole("combobox",{name:"Действие",exact:true}).click();await page.getByRole("option",{name:"Зафиксировать контакт",exact:true}).click();await modal.getByRole("combobox",{name:"Результат контакта",exact:true}).click();await page.getByRole("option",{name:"Обещана оплата",exact:true}).click();await modal.getByLabel("Обещанная дата оплаты").fill("2099-10-13");await modal.getByLabel("Срок · время Алматы").fill("2099-10-14T14:00");await modal.getByRole("button",{name:"Сохранить",exact:true}).click();
  await expect.poll(()=>f.writes.length).toBe(1);expect(f.writes[0].body).toMatchObject({operation:"CONTACT",version:2,ownerId:adminId,outcome:"PAYMENT_PROMISED",promisedPaymentDate:"2099-10-13",dueAt:"2099-10-14T09:00:00.000Z"});await audit(page);
 });
 test("dispatcher trials: attendance enables outcome, follow-up saves local business time",async({page})=>{
- const f=await fixture(page);await page.goto("/dispatcher/trial-trainings?open=t1");const modal=page.getByRole("dialog");await modal.getByRole("button",{name:"Посетил",exact:true}).click();await modal.getByRole("combobox",{name:"Результат",exact:true}).click();await page.getByRole("option",{name:"Повторный контакт",exact:true}).click();await modal.getByLabel("Срок · время Алматы").fill("2099-10-12T16:30");await modal.getByRole("button",{name:"Сохранить результат",exact:true}).click();
+ const f=await fixture(page);await openPage(page, "/dispatcher/trial-trainings?open=t1");const modal=page.getByRole("dialog");await modal.getByRole("button",{name:"Посетил",exact:true}).click();await modal.getByRole("combobox",{name:"Результат",exact:true}).click();await page.getByRole("option",{name:"Повторный контакт",exact:true}).click();await modal.getByLabel("Срок · время Алматы").fill("2099-10-12T16:30");await modal.getByRole("button",{name:"Сохранить результат",exact:true}).click();
  await expect.poll(()=>f.writes.length).toBe(2);expect(f.writes[0].body).toMatchObject({operation:"ATTENDANCE",version:1,attendance:"ATTENDED"});expect(f.writes[1].body).toMatchObject({operation:"RESULT",version:2,result:"FOLLOW_UP",nextActionType:"CALL",nextActionAt:"2099-10-12T16:30"});await audit(page);
 });
 
 test("dispatcher charts, all-time periods and server sorting",async({page},testInfo)=>{
  const f=await fixture(page);const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));
- await page.goto("/dispatcher/reports");await expect(page.getByRole("img",{name:/Этапы заявок:/})).toBeVisible();
+ await openPage(page, "/dispatcher/reports");await expect(page.getByRole("img",{name:/Этапы заявок:/})).toBeVisible();
  await expect(page.getByRole("img",{name:/Динамика задолженности/})).toBeVisible();
  await expect.poll(()=>page.locator(".MuiLineChart-area").first().evaluate(el=>getComputedStyle(el).fill)).toContain("url(");
  await expect.poll(()=>page.locator(".MuiBarChart-element").first().evaluate(el=>getComputedStyle(el).fill)).toContain("url(");
@@ -87,11 +88,11 @@ test("dispatcher charts, all-time periods and server sorting",async({page},testI
  await page.screenshot({path:`/tmp/dispatcher-charts-${testInfo.project.name}.png`,fullPage:true});
  await page.getByRole("img",{name:/Почему теряем заявки:/}).locator("xpath=ancestor::section[1]").screenshot({path:`/tmp/dispatcher-mui-donut-${testInfo.project.name}.png`});
  await page.getByRole("img",{name:/Динамика задолженности/}).locator("xpath=ancestor::section[1]").screenshot({path:`/tmp/dispatcher-mui-line-${testInfo.project.name}.png`});
- await page.goto("/dispatcher/payments?period=ALL");await page.getByRole("button",{name:/Фильтры/}).click();
+ await openPage(page, "/dispatcher/payments?period=ALL");await page.getByRole("button",{name:/Фильтры/}).click();
  await expect(page.getByRole("combobox",{name:"Период",exact:true})).toContainText("За всё время");
  await page.getByRole("combobox",{name:"Сортировка",exact:true}).click();await page.getByRole("option",{name:"По сумме ↓ (внутри валюты)",exact:true}).click();
  await expect.poll(()=>f.requests.some(r=>r.startsWith("/dispatcher/company/payments?")&&r.includes("sort=AMOUNT")&&!r.includes("dateFrom="))).toBe(true);
- await page.goto("/dispatcher/capacity");await page.getByRole("combobox",{name:"Сортировка групп",exact:true}).click();await page.getByRole("option",{name:"Больше свободных мест",exact:true}).click();
+ await openPage(page, "/dispatcher/capacity");await page.getByRole("combobox",{name:"Сортировка групп",exact:true}).click();await page.getByRole("option",{name:"Больше свободных мест",exact:true}).click();
  await expect.poll(()=>f.requests.some(r=>r.startsWith("/dispatcher/operations/capacity?")&&r.includes("sort=AVAILABLE"))).toBe(true);
  expect(errors).toEqual([]);
 });

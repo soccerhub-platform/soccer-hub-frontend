@@ -116,25 +116,25 @@ const ClientsPage: React.FC = () => {
           <TableHeader><TableRow className="hover:bg-transparent"><TableHead>Имя</TableHead><TableHead>Телефон</TableHead><TableHead>Статус</TableHead></TableRow></TableHeader>
             <TableBody>
               {loading && (
-                <TableRow><TableCell colSpan={3} className="text-center text-sm text-slate-500">
+                <TableRow><TableCell colSpan={3} className="text-center text-slate-500">
                     Загрузка клиентов...
                   </TableCell></TableRow>
               )}
               {filtered.map((client) => (
                 <TableRow key={client.id}>
-                  <TableCell className="text-sm text-slate-900">
+                  <TableCell className="text-slate-900">
                     {client.name}
                   </TableCell>
-                  <TableCell className="text-sm text-slate-900">
+                  <TableCell className="text-slate-900">
                     {client.phone}
                   </TableCell>
-                  <TableCell className="text-sm text-slate-900">
+                  <TableCell className="text-slate-900">
                     {statusLabels[client.status]}
                   </TableCell>
                 </TableRow>
               ))}
               {!loading && filtered.length === 0 && (
-                <TableRow><TableCell colSpan={3} className="text-center text-sm text-slate-500">
+                <TableRow><TableCell colSpan={3} className="text-center text-slate-500">
                     Нет клиентов, соответствующих критериям
                   </TableCell></TableRow>
               )}

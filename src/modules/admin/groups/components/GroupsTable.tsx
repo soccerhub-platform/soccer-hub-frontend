@@ -29,7 +29,7 @@ const GroupsTable: React.FC<Props> = ({ groups }) => {
   }
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+    <section className="overflow-hidden rounded-xl border border-border bg-background">
       <Table className="min-w-[960px]">
         <TableHeader>
           <TableRow className="hover:bg-transparent">

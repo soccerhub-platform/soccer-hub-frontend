@@ -1,6 +1,9 @@
+import AnimatedRouteOutlet from "../../shared/motion/AnimatedRouteOutlet";
+import NotificationBell from "../../shared/notifications/NotificationBell";
+import { apiClient } from "../../shared/api";
 import "./admin-workspace.css";
 import React, { useEffect, useState } from "react";
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
 import { CalendarDays, ChevronLeft, ChevronRight, CircleUserRound, ClipboardCheck, CreditCard, FileText, GraduationCap, House, LayoutDashboard, LogOut, Menu, User, Users } from "lucide-react";
 import { useAuth } from "../../shared/AuthContext";
 import { useEmployeeAccess } from "../../shared/useEmployeeAccess";
@@ -40,7 +43,7 @@ const AdminLayout: React.FC = () => {
   const navigate = useNavigate();
   const access = useEmployeeAccess();
   const navItems = MAIN_NAV_ITEMS.filter(item => access.canVisit(item.to));
-  const { branchName } = useAdminBranch();
+  const { branchName, setBranch } = useAdminBranch();
   const branchLabel = branchName === "Main Branch" ? "Главный филиал" : branchName;
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -125,7 +128,7 @@ const AdminLayout: React.FC = () => {
               {!sidebarCollapsed ? (
                 <div className="min-w-0">
                   <div className="heading-font truncate text-[15px] font-semibold tracking-tight text-slate-950">
-                    Soccer Hub
+                    SkillFlow
                   </div>
                 </div>
               ) : null}
@@ -180,9 +183,14 @@ const AdminLayout: React.FC = () => {
       </aside>
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <header className="flex h-14 shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-4 md:hidden"><button aria-label="Открыть разделы" onClick={() => setMobileMenuOpen(true)} className="rounded-lg p-2 text-slate-600"><Menu className="h-5 w-5"/></button><span className="text-sm font-semibold">Soccer Hub</span><span className="ml-auto max-w-[130px] truncate text-xs text-slate-500">{branchLabel}</span></header>
+        <header className="flex h-14 shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-4"><button aria-label="Открыть разделы" onClick={() => setMobileMenuOpen(true)} className="rounded-lg p-2 text-slate-600 md:hidden"><Menu className="h-5 w-5"/></button><BrandMark compact className="size-7 md:hidden" /><span className="text-sm font-semibold">SkillFlow</span><span className="ml-auto max-w-[130px] truncate text-xs text-slate-500">{branchLabel}</span><NotificationBell role="ADMIN" onNavigate={async id => {
+          const result = await apiClient.get<{branches: {branchId:string;name:string}[]}>("/admin/branches");
+          const branch = result.branches.find(item => item.branchId === id);
+          if (!branch) throw new Error("Филиал недоступен");
+          setBranch(branch.branchId, branch.name);
+        }} /></header>
         <main id="admin-main" tabIndex={-1} className="admin-content min-w-0 flex-1 overflow-y-auto p-3 text-[0.95rem] sm:p-6">
-          {access.error ? <ErrorState message="Не удалось загрузить права доступа" onRetry={access.reload} /> : access.loading ? <LoadingState label="Загрузка прав…" /> : !access.canViewCurrent ? <ErrorState message="Руководитель не предоставил доступ к этому разделу" onRetry={access.reload} /> : <>{access.readOnly && <p role="status" className="mb-4 text-sm text-muted-foreground">Доступен только просмотр. Для изменения данных обратитесь к руководителю.</p>}<Outlet /></>}
+          {access.error ? <ErrorState message="Не удалось загрузить права доступа" onRetry={access.reload} /> : access.loading ? <LoadingState label="Загрузка прав…" /> : !access.canViewCurrent ? <ErrorState message="Руководитель не предоставил доступ к этому разделу" onRetry={access.reload} /> : <>{access.readOnly && <p role="status" className="mb-4 text-sm text-muted-foreground">Доступен только просмотр. Для изменения данных обратитесь к руководителю.</p>}<AnimatedRouteOutlet /></>}
 
         </main>
       </div>

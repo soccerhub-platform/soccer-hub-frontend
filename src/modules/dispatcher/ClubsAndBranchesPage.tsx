@@ -1,4 +1,4 @@
-import { SearchInput, toolbarClass, MetricCard, PageShell, SectionCard } from "./ui/DispatcherPresentation";
+import { SearchInput, toolbarClass, SummaryStrip, MetricCard, PageShell, SectionCard } from "./ui/DispatcherPresentation";
 import React, { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Building2, MoreHorizontal, Plus, RefreshCw, Trash2, UserRound } from "lucide-react";
@@ -102,12 +102,12 @@ const ClubsAndBranchesPage: React.FC = () => {
   const resetFilters = () => { setSearch(""); setBranchFilter("all"); setOnlyUnassigned(false); };
   return <PageShell>
     <PageHeader title="Клубы и филиалы" description="Управляйте структурой компании, командой и контактами филиалов." actions={<Button onClick={openClub}><Plus data-icon="inline-start" />Создать клуб</Button>} />
-    <section aria-label="Структура компании" className="grid grid-cols-2 divide-x divide-border overflow-hidden rounded-xl border border-border bg-background lg:grid-cols-4">
+    <SummaryStrip label="Структура компании">
       <MetricCard title="Клубы" value={clubs.length} loading={dataLoading || dataError} note="В выбранной области" />
       <MetricCard title="Активные филиалы" value={scopedBranches.filter(branch=>branch.active).length} loading={dataLoading || dataError} note="Доступны для новых заявок" onClick={()=>{setBranchFilter("active");setOnlyUnassigned(false);setSearch("");}} />
       <MetricCard title="Без руководителя" value={scopedBranches.filter(branch=>branch.active && !branch.managerAdminId).length} loading={dataLoading || dataError} note="Активные филиалы" tone={scopedBranches.some(branch=>branch.active && !branch.managerAdminId)?"warning":"neutral"} onClick={()=>{setBranchFilter("active");setOnlyUnassigned(true);setSearch("");}} />
       <MetricCard title="В архиве" value={scopedBranches.filter(branch=>!branch.active).length} loading={dataLoading || dataError} note="История сохранена" onClick={scopeBranchId?undefined:()=>{setBranchFilter("archived");setOnlyUnassigned(false);setSearch("");}} />
-    </section>
+    </SummaryStrip>
     <SectionCard flush>
       {!scopeBranchId && <div className="border-b border-border px-4 pt-2"><ToggleGroup type="single" value={branchFilter} aria-label="Статус филиалов" onValueChange={value=>{if(value){setBranchFilter(value);setOnlyUnassigned(false);}}} className="h-11 max-w-full justify-start gap-3 overflow-x-auto rounded-none bg-transparent p-0">{[{value:"active",label:"Активные",count:scopedBranches.filter(b=>b.active).length},{value:"archived",label:"Архив",count:scopedBranches.filter(b=>!b.active).length},{value:"all",label:"Все филиалы",count:scopedBranches.length}].map(item=><ToggleGroupItem key={item.value} value={item.value} className="h-11 shrink-0 gap-1.5 rounded-none border-b-2 border-transparent bg-transparent! px-1 text-xs shadow-none! data-[state=on]:border-blue-600 data-[state=on]:text-blue-700!">{item.label}<span className="rounded-sm px-1.5 py-0.5 text-[10px] tabular-nums text-muted-foreground">{dataLoading || dataError?"—":item.count}</span></ToggleGroupItem>)}</ToggleGroup></div>}
       <div className={toolbarClass}>

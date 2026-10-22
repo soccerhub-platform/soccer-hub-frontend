@@ -1,9 +1,10 @@
+import { settledAudit, openPage } from "./motion.helpers";
 import { test, expect, type Page, type TestInfo } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { businessDate } from "../src/shared/business-time";
 
 async function signIn(page: Page) {
-  await page.goto("/login");
+  await openPage(page, "/login");
   await page.getByLabel("Email", { exact: true }).fill(process.env.E2E_EMAIL || "");
   await page.getByLabel("Пароль", { exact: true }).fill(process.env.E2E_PASSWORD || "");
   const login = page.waitForResponse(r => r.url().endsWith("/auth/login") && r.request().method() === "POST");
@@ -18,7 +19,7 @@ async function signIn(page: Page) {
   await page.waitForURL(/\/admin\/dashboard/);
 }
 async function audit(page: Page, info: TestInfo, name: string) {
-  const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  const result = await settledAudit(page, () => new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze());
   expect(result.violations.map(v => ({ id: v.id, nodes: v.nodes.map(n => n.target) }))).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.screenshot({ path: info.outputPath(name + ".png"), fullPage: true });
@@ -62,7 +63,7 @@ async function mockDashboard(page: Page) {
 }
 
 test("dashboard: complete day, distinct metrics, signals and accessible quick preview", async ({ page }, info) => {
-  await signIn(page); await page.clock.setFixedTime(new Date(`${businessDate()}T23:30:00+05:00`)); await mockDashboard(page); await page.goto("/admin/dashboard");
+  await signIn(page); await page.clock.setFixedTime(new Date(`${businessDate()}T23:30:00+05:00`)); await mockDashboard(page); await openPage(page, "/admin/dashboard");
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await expect(page.getByRole("button", { name: /^Просмотр занятия:/ })).toHaveCount(6);
   await expect(page.getByRole("complementary", { name: "Контроль филиала" }).getByRole("button")).toHaveCount(6);
@@ -91,7 +92,7 @@ test("dashboard: error is not zero, retry and stale snapshot warning", async ({ 
   await signIn(page); await mockDashboard(page);
   let fail = true;
   await page.route("**/api/admin/dashboard/summary?*", route => fail ? route.fulfill({ status: 503 }) : route.fallback());
-  await page.goto("/admin/dashboard");
+  await openPage(page, "/admin/dashboard");
   await expect(page.getByText("Не удалось загрузить главную. Показатели не получены.", { exact: true })).toBeVisible();
   await expect(page.getByRole("region", { name: "Сводка за сегодня" })).toHaveCount(0);
   fail = false; await page.getByRole("button", { name: "Повторить", exact: true }).click();
@@ -105,7 +106,7 @@ test("dashboard: error is not zero, retry and stale snapshot warning", async ({ 
 test("dashboard: trials preview and empty day", async ({ page }, info) => {
   await signIn(page); await mockDashboard(page);
   await page.route("**/api/admin/trials/trial-fixture", route => route.fulfill({ json: { id: "trial-fixture", status: "COMPLETED", attendanceStatus: "ATTENDED", result: "PENDING", student: { fullName: "Дамир Алиев" }, group: { name: "Tangy Football" }, capabilities: { canRecordResult: true, canCancel: false, canReschedule: false, canMarkAttendance: false } } }));
-  await page.goto("/admin/dashboard"); await page.getByRole("button", { name: "Просмотр пробного: Дамир Алиев", exact: true }).click();
+  await openPage(page, "/admin/dashboard"); await page.getByRole("button", { name: "Просмотр пробного: Дамир Алиев", exact: true }).click();
   await expect(page.getByRole("dialog").getByRole("button", { name: "Записать результат", exact: true })).toBeVisible();
   await audit(page, info, "dashboard-trial-preview");
   await page.keyboard.press("Escape");
@@ -125,7 +126,7 @@ test("dashboard: real API read, branch scope, response time and no JavaScript er
   await signIn(page);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   const response = page.waitForResponse(r => r.url().includes("/admin/dashboard/summary?"));
-  const started = Date.now(); await page.goto("/admin/dashboard");
+  const started = Date.now(); await openPage(page, "/admin/dashboard");
   const api = await response; expect(api.status()).toBe(200);
   const data = await api.json();
   expect(data.meta.date).toBe(businessDate()); expect(data.meta.timezone).toBe("Asia/Almaty");
@@ -147,7 +148,7 @@ test("dashboard: wrong branch response is rejected and day rolls over in Almaty"
     requestedDates.push(p.get("date")!);
     return route.fulfill({ json: fixture(wrong ? "wrong-branch" : p.get("branchId")!, p.get("date")!) });
   });
-  await page.goto("/admin/dashboard");
+  await openPage(page, "/admin/dashboard");
   await expect(page.getByText("Не удалось загрузить главную. Показатели не получены.", { exact: true })).toBeVisible();
   await expect(page.getByRole("region", { name: "Сводка за сегодня" })).toHaveCount(0);
   wrong = false; await page.getByRole("button", { name: "Повторить", exact: true }).click();

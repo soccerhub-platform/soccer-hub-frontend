@@ -1,5 +1,5 @@
 import EmployeeCard from "./employees/EmployeeCard";
-import { SearchInput, toolbarClass, PageShell, SectionCard, MetricCard } from "./ui/DispatcherPresentation";
+import { SearchInput, toolbarClass, PageShell, SectionCard, SummaryStrip, MetricCard } from "./ui/DispatcherPresentation";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   Building2,
@@ -422,12 +422,12 @@ const AdminsPage: React.FC<{categoryTabs?: React.ReactNode}> = ({categoryTabs}) 
         }
       />
 
-      <div className="grid grid-cols-2 divide-x divide-border overflow-hidden rounded-xl border border-border bg-background lg:grid-cols-4">
+      <SummaryStrip label="Администраторы">
         <MetricCard title="Администраторы" value={totalAdmins} loading={loading || Boolean(error)} note="В выбранной области" />
         <MetricCard title="Доступ активен" value={activeAdmins} loading={loading || Boolean(error)} note="Могут войти в портал" />
         <MetricCard title="Доступ отключён" value={totalAdmins-activeAdmins} loading={loading || Boolean(error)} note="Учётные записи сохранены" />
         <MetricCard title="Без филиала" value={unassignedAdmins} loading={loading || Boolean(error)} note="Ожидают назначения" tone={unassignedAdmins ? "warning" : "neutral"} />
-      </div>
+      </SummaryStrip>
 
       <SectionCard flush>
         {categoryTabs}

@@ -14,6 +14,7 @@ export default defineConfig({
           // Cache the stable runtime together; let Rollup share the remaining route dependencies.
           // One chunk per npm package produced dozens of tiny startup requests and empty files.
           if (/node_modules\/(react|react-dom|scheduler)\//.test(id)) return 'react-core';
+          if (/node_modules\/(motion|framer-motion|motion-dom|motion-utils)\//.test(id)) return 'motion';
           return undefined;
         },
       },
