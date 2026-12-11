@@ -1,32 +1,30 @@
-import { MetricValue } from "../../shared/motion/WorkspaceMotion";
 import { motion, useReducedMotion } from "motion/react";
 import { PageHeader, PageShell } from "./AdminPresentation";
 import React, { useEffect, useState } from "react";
-import { ArrowUpRight, Check, ChevronRight, CircleAlert, Clock3, Plus, RefreshCw, Users } from "lucide-react";
+import { ArrowUpRight, CalendarPlus, Check, ChevronRight, CircleAlert, Clock3, CreditCard, Plus, RefreshCw, Users } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button, ErrorState, LoadingState, ModalShell } from "../../shared/ui";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "../../shared/ui/shadcn/Card";
 import { ShadcnButton } from "../../shared/ui/shadcn/Button";
 import { ToggleGroup, ToggleGroupItem } from "../../shared/ui/shadcn/toggle-group";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../shared/ui/shadcn/Table";
-import { businessDate, addBusinessDays, sessionTimestamp } from "../../shared/business-time";
+import { businessDate, sessionTimestamp } from "../../shared/business-time";
 import { useAdminBranch } from "./BranchContext";
+import { useEmployeeAccess } from "../../shared/useEmployeeAccess";
 import { DashboardSummaryApi } from "./dashboard-summary.api";
-import type { AdminDashboardSummaryResponse, DashboardSession, DashboardWeeklyDynamics } from "./dashboard-summary.types";
-import { dashboardDate, dashboardMoney, dashboardNumber, dashboardSessionState, dashboardSignals, dashboardTime, type DashboardSignal } from "./dashboard.workspace";
+import type { AdminDashboardSummaryResponse, DashboardSession } from "./dashboard-summary.types";
+import { dashboardDate, dashboardSessionState, dashboardSignals, dashboardTime, type DashboardSignal } from "./dashboard.workspace";
 import { trialInterval, trialNextStep } from "./trials/trial.workspace";
 import TrialPreview from "./trials/TrialPreview";
 import "./dashboard.workspace.css";
 
 const MotionCard = motion.create(Card);
-const MotionLink = motion.create(Link);
 
 function Panel({ title, description, action, footer, children, className = "" }: {
-  title: string; description: string; action?: React.ReactNode; footer?: React.ReactNode; children: React.ReactNode; className?: string;
+  title: string; description?: string; action?: React.ReactNode; footer?: React.ReactNode; children: React.ReactNode; className?: string;
 }) {
   const reduce = useReducedMotion();
   return <MotionCard data-workspace-motion="section" initial={reduce ? false : { y: 18 }} animate={{ y: 0 }} transition={{ duration: reduce ? 0 : 0.4, ease: "easeOut" }} className={`dashboard-panel ${className}`}>
-    <CardHeader><div className="dashboard-panel-heading"><CardTitle>{title}</CardTitle>{action}</div><CardDescription>{description}</CardDescription></CardHeader>
+    <CardHeader><div className="dashboard-panel-heading"><CardTitle>{title}</CardTitle>{action}</div>{description && <CardDescription>{description}</CardDescription>}</CardHeader>
     <CardContent>{children}</CardContent>{footer && <CardFooter>{footer}</CardFooter>}
   </MotionCard>;
 }
@@ -42,6 +40,7 @@ export default function Dashboard() {
 }
 
 function DashboardWorkspace({ branchId, branchName, date, now }: { branchId: string | null; branchName: string | null; date: string; now: number }) {
+  const access = useEmployeeAccess();
   const [data, setData] = useState<AdminDashboardSummaryResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -74,31 +73,36 @@ function DashboardWorkspace({ branchId, branchName, date, now }: { branchId: str
   const upcoming = sessions.filter(s => ["PLANNED", "IN_PROGRESS"].includes(dashboardSessionState(s, now).code));
   const filtered = sessionFilter === "unclosed" ? unclosed : sessionFilter === "upcoming" ? upcoming : sessions;
   const session = sessions.find(s => s.sessionId === sessionId);
-  const signals = data ? dashboardSignals(data) : [];
+  const signals = data ? dashboardSignals(data).filter(item => access.canVisit(item.target.split("?")[0])) : [];
   const signal = signals.find(s => s.id === signalId);
   const trials = [...(data?.todayTrials ?? [])].sort((a, b) => sessionTimestamp(a.sessionStartsAt || "") - sessionTimestamp(b.sessionStartsAt || ""));
   const trialPosition = trials.findIndex(t => t.id === trialId);
-  const kpi = (code: string) => data?.kpis.items.find(i => i.code === code);
-  const branch = data?.branchSummary;
   const timezone = data?.meta.timezone || "Asia/Almaty";
+  const canCreateLead = access.canVisit("/admin/leads") && access.can("CRM_WRITE");
+  const canBookTrial = canCreateLead && access.canVisit("/admin/schedule");
+  const canAcceptPayment = access.canVisit("/admin/contracts") && access.can("PAYMENTS_WRITE");
 
   return <PageShell className="dashboard-workspace">
-    <PageHeader title="Сегодня в клубе" description={`${branchName || "Филиал"} · ${dashboardDate(date, true)} · время Алматы`} actions={<>
+    <PageHeader title="Сегодня в клубе" description={`${branchName === "Main Branch" ? "Главный филиал" : branchName || "Филиал"} · ${dashboardDate(date, true)} · время Алматы`} actions={<>
       <Button variant="secondary" size="sm" onClick={refresh} disabled={loading} aria-label="Обновить главную"><RefreshCw aria-hidden="true" className={loading ? "size-4 animate-spin" : "size-4"}/>Обновить</Button>
-      <ShadcnButton asChild size="sm"><Link to="/admin/leads?action=create"><Plus aria-hidden="true" className="size-4"/>Новый лид</Link></ShadcnButton>
     </>}/>
     {!branchId ? <ErrorState message="Выберите филиал, чтобы открыть рабочий день."/> : !data ? loading ? <LoadingState label="Собираем рабочий день…"/> : <ErrorState message="Не удалось загрузить главную. Показатели не получены." onRetry={refresh}/> : <>
       {error && <div className="dashboard-load-error" role="alert"><CircleAlert aria-hidden="true" className="size-4"/><span>Не удалось обновить данные. Ниже — последний успешный снимок, цифры могут устареть.</span><Button variant="secondary" size="sm" onClick={refresh}>Повторить</Button></div>}
       <div className="dashboard-meta"><span><span className={error ? "dashboard-dot dashboard-dot--stale" : "dashboard-dot"}/>{loading ? "Обновляем…" : error ? "Снимок устарел" : "Данные обновлены"} · {dashboardTime(data.meta.generatedAt, timezone)}</span><span>Автообновление каждую минуту</span></div>
-      <section className="dashboard-metrics" aria-label="Сводка за сегодня">
-        <Metric title="Новые лиды" value={dashboardNumber(kpi("newLeads")?.value)} note="поступили сегодня" to="/admin/leads?period=TODAY&scope=ALL" delta={kpi("newLeads")?.delta.value}/>
-        <Metric title="Занятия" value={dashboardNumber(data.todaySchedule.summary.active)} note={`${dashboardNumber(data.todaySchedule.summary.cancelled)} отменено · ${unclosed.length} не закрыто`} to={scheduleHref}/>
-        <Metric title="Пробные" value={data.todayTrials == null ? "—" : dashboardNumber(trials.filter(t => t.status !== "CANCELED").length)} note={data.todayTrials == null ? "данные недоступны" : `${trials.filter(t => t.attendanceStatus === "ATTENDED").length} посетили сегодня`} to="#dashboard-trials"/>
-        <Metric title="Поступления" value={dashboardMoney(kpi("paymentsToday")?.amount)} note={`${dashboardNumber(kpi("paymentsToday")?.count)} оплаченных платежей сегодня`} to="/admin/payments"/>
-      </section>
-      <div className="dashboard-work-grid">
-        <div className="dashboard-day-column">
-          <Panel title="Занятия сегодня" description={upcoming[0] ? `Ближайшее: ${dashboardTime(upcoming[0].startAt, timezone)} · ${upcoming[0].groupName}` : "Все занятия дня, включая завершённые и отменённые"}
+      {(canCreateLead || canBookTrial || canAcceptPayment) && <Panel title="Быстрые действия" className="dashboard-quick-panel">
+        <div className="dashboard-quick-actions">
+          {canCreateLead && <Link to="/admin/leads?action=create"><Plus aria-hidden="true"/><span><strong>Добавить заявку</strong><small>Новый клиент и его запрос</small></span><ChevronRight aria-hidden="true"/></Link>}
+          {canBookTrial && <Link to="/admin/leads"><CalendarPlus aria-hidden="true"/><span><strong>Записать на пробное</strong><small>Выберите заявку и занятие</small></span><ChevronRight aria-hidden="true"/></Link>}
+          {canAcceptPayment && <Link to="/admin/contracts"><CreditCard aria-hidden="true"/><span><strong>Принять оплату</strong><small>Выберите договор для оплаты</small></span><ChevronRight aria-hidden="true"/></Link>}
+        </div>
+      </Panel>}
+      <Panel title="Требует внимания" action={access.canVisit("/admin/tasks") ? <TextLink to="/admin/tasks">Все задачи</TextLink> : undefined}>
+        {signals.length ? <div className="dashboard-signal-list">{signals.map(item => <button type="button" key={item.id} className="dashboard-signal" onClick={() => setSignalId(item.id)}><span className="dashboard-signal-dot" data-tone={item.tone}/><span><strong>{item.title}</strong><small>{item.deadline}</small></span><ChevronRight aria-hidden="true" className="size-4"/></button>)}</div> : <QuietEmpty title="Срочных сигналов нет" text="В доступных вам разделах нет сигналов, требующих внимания."/>}
+      </Panel>
+      {access.canVisit("/admin/schedule") && <section aria-label="Сегодня" className="dashboard-today">
+        <h2>Сегодня</h2>
+        <div className="dashboard-work-grid">
+          <Panel title="Занятия" description={upcoming[0] ? `Ближайшее: ${dashboardTime(upcoming[0].startAt, timezone)} · ${upcoming[0].groupName}` : "Все занятия дня, включая завершённые и отменённые"}
             action={<TextLink to={scheduleHref}>Календарь</TextLink>}
             footer={<span>Показано {filtered.length} из {sessions.length} · нажмите на группу для быстрого просмотра</span>}>
             <ToggleGroup type="single" value={sessionFilter} onValueChange={value => value && setSessionFilter(value)} aria-label="Показать занятия" className="dashboard-tabs">
@@ -116,7 +120,7 @@ function DashboardWorkspace({ branchId, branchName, date, now }: { branchId: str
             })}</div> : <QuietEmpty title={sessions.length ? "В этой категории занятий нет" : "Сегодня занятий нет"} text={sessions.length ? "Выберите другую вкладку, чтобы увидеть остальные записи." : "Проверьте ближайшие дни в календаре занятий."}/>}
           </Panel>
           <div id="dashboard-trials">
-            <Panel title="Пробные сегодня" description="Кто придёт познакомиться с клубом и кому нужно записать итог" action={<TextLink to="/admin/trials">Все пробные</TextLink>}>
+            <Panel title="Пробные" description="Кто придёт познакомиться с клубом и кому нужно записать итог" action={<TextLink to="/admin/trials">Все пробные</TextLink>}>
               {data.todayTrials == null ? <p className="dashboard-note">Сервер не передал пробные. Откройте реестр для проверки.</p> : trials.length ? <div className="dashboard-trial-list">{trials.map(item => {
                 const step = trialNextStep(item, now);
                 return <button type="button" key={item.id} className="dashboard-trial-row" onClick={() => setTrialId(item.id)} aria-label={`Просмотр пробного: ${item.studentName || item.leadName || "Участник"}`}>
@@ -126,26 +130,7 @@ function DashboardWorkspace({ branchId, branchName, date, now }: { branchId: str
             </Panel>
           </div>
         </div>
-        <aside className="dashboard-side-column" aria-label="Контроль филиала">
-          <Panel title="Требует внимания" description={signals.length ? `${signals.length} сигналов по филиалу · сначала срочные` : "Операционные сигналы по текущим данным"}>
-            {signals.length ? <div className="dashboard-signal-list">{signals.map(item => <button type="button" key={item.id} className="dashboard-signal" onClick={() => setSignalId(item.id)}><span className="dashboard-signal-dot" data-tone={item.tone}/><span><strong>{item.title}</strong><small>{item.deadline}</small></span><ChevronRight aria-hidden="true" className="size-4"/></button>)}</div> : <QuietEmpty title="Сигналов по филиалу нет" text="Дополнительно проверьте результаты пробных и незакрытые занятия в списках слева."/>}
-          </Panel>
-          <Panel title="Состояние филиала" description="Ученики, тренеры и отмеченная посещаемость">
-            <dl className="dashboard-facts"><dt>Всего учеников</dt><dd><Link to="/admin/students">{dashboardNumber(branch?.studentsTotal)}</Link></dd><dt>Новые сегодня</dt><dd>{dashboardNumber(branch?.newStudents)}</dd><dt>Активные группы</dt><dd><Link to="/admin/groups">{dashboardNumber(kpi("activeGroups")?.value)}</Link></dd><dt>Тренеры сегодня</dt><dd><Link to="/admin/coaches">{dashboardNumber(branch?.trainersOnDuty)}</Link></dd><dt>Посещаемость</dt><dd>{branch?.attendancePercent == null ? "—" : `${branch.attendancePercent}%`}</dd></dl>
-            <p className="dashboard-note">{branch?.attendancePercent == null ? branch?.trainingsTotal === 0 ? "Сегодня нет занятий для учёта посещаемости." : "Посещаемость ещё не отмечена." : "Доля присутствовавших среди отмеченных учеников. Неотмеченные в расчёт не входят."}</p>
-          </Panel>
-        </aside>
-      </div>
-      <div className="dashboard-analysis-grid">
-        <Panel title="Лиды по стадиям" description={`Созданы ${dashboardDate(addBusinessDays(date, -27))} — ${dashboardDate(date)} · текущие статусы, не переходы`} action={<TextLink to="/admin/leads?scope=ALL&period=LAST_28_DAYS">Реестр</TextLink>}
-          footer={<span>Стали клиентами: {dashboardNumber(data.funnel.conversionToClientPercent)}% от всех лидов этого периода, включая отказы</span>}>
-          <div className="dashboard-stages">{data.funnel.rows.map(row => <Link key={row.status} to={`/admin/leads?scope=ALL&period=LAST_28_DAYS&status=${row.status}`} className="dashboard-stage"><span>{row.label}</span><strong>{dashboardNumber(row.count)}</strong><small>{row.percent}%</small></Link>)}</div>
-          {!data.funnel.rows.length && <p className="dashboard-note">Распределение не получено.</p>}
-        </Panel>
-        <Panel title="Последние 7 дней" description={`${dashboardDate(data.weeklyDynamics.period.from)} — ${dashboardDate(data.weeklyDynamics.period.to)} · суммы и количество отдельно`}>
-          <WeeklyTable dynamics={data.weeklyDynamics}/>
-        </Panel>
-      </div>
+      </section>}
     </>}
     {session && <SessionQuickView session={session} now={now} timezone={timezone} close={() => setSessionId(null)}/>}
     {signal && <SignalQuickView signal={signal} close={() => setSignalId(null)}/>}
@@ -153,12 +138,6 @@ function DashboardWorkspace({ branchId, branchName, date, now }: { branchId: str
   </PageShell>;
 }
 
-function Metric({ title, value, note, to, delta }: { title: string; value: string; note: string; to: string; delta?: number }) {
-  const reduce = useReducedMotion();
-  const feedback = { whileHover: reduce ? undefined : { y: -3 }, whileTap: reduce ? undefined : { scale: 0.98 } };
-  const content = <><span>{title}</span><strong><MetricValue value={value} /></strong><small>{note}{delta != null && delta !== 0 ? ` · ${delta > 0 ? "+" : ""}${dashboardNumber(delta)} к вчера` : ""}</small></>;
-  return to.startsWith("#") ? <motion.a {...feedback} className="dashboard-metric" href={to}>{content}</motion.a> : <MotionLink {...feedback} className="dashboard-metric" to={to}>{content}</MotionLink>;
-}
 function SessionQuickView({ session, now, timezone, close }: { session: DashboardSession; now: number; timezone: string; close: () => void }) {
   const state = dashboardSessionState(session, now);
   const action = state.code === "OVERDUE" ? "Закрыть занятие и проверить журнал" : state.code === "CANCELLED" ? "Занятие отменено" : state.code === "COMPLETED" ? "Проверить итоговый журнал" : "Проверить состав и подготовиться к занятию";
@@ -173,9 +152,4 @@ function SignalQuickView({ signal, close }: { signal: DashboardSignal; close: ()
   return <ModalShell title="Требует внимания" description="Сигнал по выбранному филиалу" placement="right" maxWidthClassName="max-w-[460px]" bodyClassName="dashboard-preview" onClose={close} footer={<ShadcnButton asChild className="w-full"><Link to={signal.target}>{signal.action}<ArrowUpRight className="size-4"/></Link></ShadcnButton>}>
     <div className="dashboard-preview-body"><span className="dashboard-status" data-tone={signal.tone}>{signal.deadline}</span><h2>{signal.title}</h2><p>{signal.description}</p><p className="dashboard-note">Сигнал обновится после изменения записей. Переход откроет соответствующий раздел.</p></div>
   </ModalShell>;
-}
-function WeeklyTable({ dynamics }: { dynamics: DashboardWeeklyDynamics }) {
-  const dates = [...new Set(dynamics.series.flatMap(s => s.points.map(p => p.date)))].sort();
-  const value = (code: string, date: string) => dynamics.series.find(s => s.code === code)?.points.find(p => p.date === date)?.value;
-  return dates.length ? <Table className="dashboard-week-table"><TableHeader><TableRow><TableHead>День</TableHead><TableHead>Лиды</TableHead><TableHead>Занятия</TableHead><TableHead>Оплаты, ₸</TableHead></TableRow></TableHeader><TableBody>{dates.map(day => <TableRow key={day}><TableCell>{dashboardDate(day)}</TableCell><TableCell>{dashboardNumber(value("leads", day))}</TableCell><TableCell>{dashboardNumber(value("trainings", day))}</TableCell><TableCell>{dashboardNumber(value("payments", day))}</TableCell></TableRow>)}</TableBody></Table> : <p className="dashboard-note">Динамика за период не получена.</p>;
 }

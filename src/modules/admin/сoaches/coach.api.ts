@@ -1,5 +1,6 @@
 import { apiClient } from '../../../shared/api';
 import type { MediaAsset } from '../../../shared/media.types';
+import type { CoachInvitation } from '../../../shared/CoachInvitationDialog';
 
 /* ================= TYPES ================= */
 
@@ -7,7 +8,7 @@ export interface Coach {
   id: string;
   firstName: string;
   lastName: string;
-  email: string;
+  email: string | null;
   phone: string;
   active: boolean;
   specialization?: string | null;
@@ -81,7 +82,7 @@ export interface CoachOverviewItem {
   coachId: string;
   firstName: string;
   lastName: string;
-  email: string;
+  email: string | null;
   phone: string;
   active: boolean;
   accountStatus?: AccountStatus;
@@ -188,7 +189,7 @@ export type ReportStatus = "NO_REPORTS" | "PENDING" | "OVERDUE" | "SUBMITTED";
 
 interface TrainerListResponse {
   content: Array<{
-    id: string; firstName: string; lastName: string; email: string; phone: string;
+    id: string; firstName: string; lastName: string; email: string | null; phone: string;
     specialization?: string | null; accountStatus: AccountStatus; workStatus: WorkStatus;
     avatar?: MediaAsset | null;
     groupCount: number; todaySessionsCount: number; load: CoachLoad; reports: CoachOverviewReports;
@@ -265,7 +266,7 @@ export interface CoachProfile {
   coachId: string;
   firstName: string;
   lastName: string;
-  email: string;
+  email: string | null;
   phone: string;
   specialization?: string | null;
   birthDate?: string | null;
@@ -328,7 +329,7 @@ export interface TrainerOverview {
     id: string;
     firstName: string;
     lastName: string;
-    email: string;
+    email: string | null;
     phone: string;
     specialization?: string | null;
     accountStatus: AccountStatus;
@@ -421,7 +422,7 @@ export interface TrainerActivityChange {
 export interface CreateCoachRequest {
   firstName: string;
   lastName: string;
-  email: string;
+  email?: string | null;
   phone: string;
   branchId: string;
   specialization?: string;
@@ -432,7 +433,7 @@ export interface CreateCoachRequest {
 export interface CoachUpdateRequest {
   firstName: string;
   lastName: string;
-  email: string;
+  email: string | null;
   phone: string;
   specialization?: string;
   birthDate?: string;
@@ -526,8 +527,8 @@ export const CoachApi = {
   create(
     payload: CreateCoachRequest,
     _token: string
-  ): Promise<Coach & { tempPassword?: string; temporaryPassword?: string }> {
-    return apiClient.post<Coach & { tempPassword?: string; temporaryPassword?: string }>(
+  ): Promise<{ coachId: string; invitation: CoachInvitation }> {
+    return apiClient.post<{ coachId: string; invitation: CoachInvitation }>(
       '/admin/coach',
       payload
     );

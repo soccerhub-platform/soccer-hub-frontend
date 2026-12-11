@@ -10,7 +10,7 @@ async function login(page: Page, account?: {email:string;password:string}) {
   test.skip(!account,'Requires QA dispatcher credentials');
   if(!account) return;
   await openPage(page, '/login');
-  await page.getByLabel('Email').fill(account.email);
+  await page.getByLabel('Телефон или email').fill(account.email);
   await page.getByLabel('Пароль', {exact:true}).fill(account.password);
   await page.getByRole('button', {name:'Войти',exact:true}).click();
   await expect(page).not.toHaveURL(/\/login$/);

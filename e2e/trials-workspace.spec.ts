@@ -4,7 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 
 async function signIn(page: Page) {
   await openPage(page, "/login");
-  await page.getByLabel("Email", { exact: true }).fill(process.env.E2E_EMAIL || "");
+  await page.getByLabel("Телефон или email", { exact: true }).fill(process.env.E2E_EMAIL || "");
   await page.getByLabel("Пароль", { exact: true }).fill(process.env.E2E_PASSWORD || "");
   const response = page.waitForResponse(r => r.url().endsWith("/auth/login") && r.request().method() === "POST");
   await page.getByRole("button", { name: "Войти", exact: true }).click();

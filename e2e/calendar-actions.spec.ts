@@ -6,7 +6,7 @@ import { businessDate } from "../src/shared/business-time";
 async function signIn(page:Page) {
   if(!process.env.E2E_EMAIL || !process.env.E2E_PASSWORD) throw new Error("Local test credentials required");
   await openPage(page, "/login");
-  await page.getByLabel("Email",{exact:true}).fill(process.env.E2E_EMAIL);
+  await page.getByLabel("Телефон или email",{exact:true}).fill(process.env.E2E_EMAIL);
   await page.getByLabel("Пароль",{exact:true}).fill(process.env.E2E_PASSWORD);
   const authResponse=page.waitForResponse(r=>r.url().endsWith("/auth/login") && r.request().method()==="POST");
   await page.getByRole("button",{name:"Войти",exact:true}).click();

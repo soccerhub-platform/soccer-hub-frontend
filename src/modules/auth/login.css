@@ -382,6 +382,19 @@
   margin-top: 2px;
   flex-shrink: 0;
 }
+.login-success {
+  margin: 0 0 20px;
+  padding: 12px;
+  border: 1px solid #bbdfcf;
+  border-radius: 10px;
+  background: #effaf4;
+  color: #176344;
+  font-size: 12px;
+  line-height: 1.7;
+}
+.invitation-form-wrap .login-form-description {
+  overflow-wrap: anywhere;
+}
 .login-access-note {
   display: flex;
   align-items: flex-start;

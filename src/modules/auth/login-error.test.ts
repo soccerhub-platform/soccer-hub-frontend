@@ -10,7 +10,7 @@ describe("login error classification", () => {
     expect(loginErrorMessage(new TypeError("Failed to fetch"))).toContain("Нет соединения");
   });
   it("explains wrong credentials", () => {
-    expect(loginErrorMessage(new ApiError("bad credentials", 401))).toContain("Проверьте email и пароль");
+    expect(loginErrorMessage(new ApiError("bad credentials", 401))).toContain("Проверьте телефон или email и пароль");
   });
   it("distinguishes restricted access and rate limiting", () => {
     expect(loginErrorMessage(new ApiError("forbidden", 403))).toContain("ограничен");

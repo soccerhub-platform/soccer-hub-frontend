@@ -5,7 +5,7 @@ import { businessDate } from "../src/shared/business-time";
 
 async function signIn(page: Page) {
   await openPage(page, "/login");
-  await page.getByLabel("Email", { exact: true }).fill(process.env.E2E_EMAIL || "");
+  await page.getByLabel("Телефон или email", { exact: true }).fill(process.env.E2E_EMAIL || "");
   await page.getByLabel("Пароль", { exact: true }).fill(process.env.E2E_PASSWORD || "");
   const login = page.waitForResponse(r => r.url().endsWith("/auth/login") && r.request().method() === "POST");
   await page.getByRole("button", { name: "Войти", exact: true }).click();
@@ -62,16 +62,19 @@ async function mockDashboard(page: Page) {
   });
 }
 
-test("dashboard: complete day, distinct metrics, signals and accessible quick preview", async ({ page }, info) => {
+test("dashboard: daily actions, attention signals and accessible quick preview", async ({ page }, info) => {
   await signIn(page); await page.clock.setFixedTime(new Date(`${businessDate()}T23:30:00+05:00`)); await mockDashboard(page); await openPage(page, "/admin/dashboard");
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await expect(page.getByRole("button", { name: /^Просмотр занятия:/ })).toHaveCount(6);
-  await expect(page.getByRole("complementary", { name: "Контроль филиала" }).getByRole("button")).toHaveCount(6);
-  await expect(page.getByRole("region", { name: "Сводка за сегодня" })).toContainText("45 000 ₸");
+  await expect(page.locator(".dashboard-signal-list").getByRole("button")).toHaveCount(6);
+  await expect(page.getByRole("heading", { name: "Быстрые действия", exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Сегодня", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Добавить заявку/ })).toHaveAttribute("href", "/admin/leads?action=create");
+  await expect(page.getByRole("link", { name: /^Записать на пробное/ })).toHaveAttribute("href", "/admin/leads");
+  await expect(page.getByRole("link", { name: /^Принять оплату/ })).toHaveAttribute("href", "/admin/contracts");
+  await expect(page.getByRole("heading", { name: "Последние 7 дней", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Лиды по стадиям", exact: true })).toHaveCount(0);
   await audit(page, info, "dashboard-fixture");
-  await page.locator(".dashboard-analysis-grid").scrollIntoViewIfNeeded();
-  await expect(page.getByRole("columnheader", { name: "Оплаты, ₸", exact: true })).toBeVisible();
-  await audit(page, info, "dashboard-analysis");
   const row = page.getByRole("button", { name: "Просмотр занятия: Tangy Football, 10:00", exact: true });
   await row.click(); await expect(page).toHaveURL(/\/admin\/dashboard$/);
   await expect(page.getByRole("dialog")).toContainText("Закрыть занятие и проверить журнал");
@@ -94,9 +97,9 @@ test("dashboard: error is not zero, retry and stale snapshot warning", async ({ 
   await page.route("**/api/admin/dashboard/summary?*", route => fail ? route.fulfill({ status: 503 }) : route.fallback());
   await openPage(page, "/admin/dashboard");
   await expect(page.getByText("Не удалось загрузить главную. Показатели не получены.", { exact: true })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Сводка за сегодня" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Сегодня", exact: true })).toHaveCount(0);
   fail = false; await page.getByRole("button", { name: "Повторить", exact: true }).click();
-  await expect(page.getByRole("region", { name: "Сводка за сегодня" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Сегодня", exact: true })).toBeVisible();
   fail = true; await page.getByRole("button", { name: "Обновить главную", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("последний успешный снимок");
   await expect(page.getByRole("button", { name: /^Просмотр занятия:/ })).toHaveCount(6);
@@ -119,6 +122,7 @@ test("dashboard: trials preview and empty day", async ({ page }, info) => {
   await page.getByRole("button", { name: "Обновить главную", exact: true }).click();
   await expect(page.getByText("Сегодня занятий нет", { exact: true })).toBeVisible();
   await expect(page.getByText("На сегодня пробных нет", { exact: true })).toBeVisible();
+  await expect(page.getByText("Срочных сигналов нет", { exact: true })).toBeVisible();
   await audit(page, info, "dashboard-empty");
 });
 
@@ -129,6 +133,8 @@ test("dashboard: real API read, branch scope, response time and no JavaScript er
   const started = Date.now(); await openPage(page, "/admin/dashboard");
   const api = await response; expect(api.status()).toBe(200);
   const data = await api.json();
+  const selectedBranch = await page.evaluate(() => JSON.parse(localStorage.getItem("admin.branch") || "{}").branchId);
+  expect(data.meta.branchId).toBe(selectedBranch);
   expect(data.meta.date).toBe(businessDate()); expect(data.meta.timezone).toBe("Asia/Almaty");
   expect(Array.isArray(data.todayTrials)).toBe(true);
   await expect(page.getByRole("button", { name: /^Просмотр занятия:/ })).toHaveCount(data.todaySchedule.items.length);
@@ -150,10 +156,36 @@ test("dashboard: wrong branch response is rejected and day rolls over in Almaty"
   });
   await openPage(page, "/admin/dashboard");
   await expect(page.getByText("Не удалось загрузить главную. Показатели не получены.", { exact: true })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Сводка за сегодня" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Сегодня", exact: true })).toHaveCount(0);
   wrong = false; await page.getByRole("button", { name: "Повторить", exact: true }).click();
-  await expect(page.getByRole("region", { name: "Сводка за сегодня" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Сегодня", exact: true })).toBeVisible();
   await page.clock.runFor(31_000);
   await expect.poll(() => requestedDates.at(-1)).toBe("2026-09-15");
   await expect(page.getByRole("link", { name: "Календарь", exact: true })).toHaveAttribute("href", "/admin/schedule?date=2026-09-15&day=2026-09-15");
+});
+
+
+test("dashboard: six primary sections and secondary navigation stay reachable", async ({ page }, info) => {
+  await signIn(page);
+  await mockDashboard(page);
+  await openPage(page, "/admin/dashboard");
+  const mobile = (page.viewportSize()?.width ?? 1440) < 768;
+  if (mobile) await page.getByRole("button", { name: "Открыть разделы", exact: true }).click();
+  const navigation = page.getByRole("navigation", { name: mobile ? "Мобильное меню" : "Разделы администратора", exact: true });
+  for (const label of ["Главная", "Заявки", "Ученики и клиенты", "Расписание", "Оплаты", "Ещё"]) {
+    await expect(navigation.getByRole("link", { name: label, exact: true })).toBeVisible();
+  }
+  await expect(navigation.getByRole("link")).toHaveCount(mobile ? 7 : 6);
+  await navigation.getByRole("link", { name: "Ещё", exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\/more$/);
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { name: "Ещё", exact: true })).toBeVisible();
+  await expect(main.getByRole("link", { name: /^Тренеры/ })).toHaveAttribute("href", "/admin/coaches");
+  await expect(main.getByRole("link", { name: /^Договоры/ })).toHaveAttribute("href", "/admin/contracts");
+  await expect(main.getByRole("link", { name: /^Отчёты/ })).toHaveAttribute("href", "/admin/reports");
+  await audit(page, info, "dashboard-more-navigation");
+  await openPage(page, "/admin/leads");
+  const sections = page.getByRole("navigation", { name: "Заявки", exact: true });
+  await expect(sections.getByRole("link", { name: "Заявки", exact: true })).toBeVisible();
+  await expect(sections.getByRole("link", { name: "Пробные", exact: true })).toHaveAttribute("href", "/admin/trials");
 });

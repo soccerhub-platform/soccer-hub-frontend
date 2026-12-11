@@ -22,7 +22,7 @@ test("brand is visible before JavaScript, waits for readiness and reveals a usab
   await page.screenshot({ path: `/tmp/soccer-brand-intro-${test.info().project.name}.png` });
   release();
   await expect(screen).toHaveCount(0); await expect(page.locator("#root")).not.toHaveAttribute("inert", "");
-  const email = page.getByLabel("Email", { exact: true }); await email.fill("qa@example.test"); await expect(email).toHaveValue("qa@example.test");
+  const email = page.getByLabel("Телефон или email", { exact: true }); await email.fill("qa@example.test"); await expect(email).toHaveValue("qa@example.test");
   await expect(page.locator(".brand-mark").last()).toHaveJSProperty("naturalWidth", 64);
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
 });
@@ -31,7 +31,7 @@ test("reduced motion removes emblem, orbit and reveal animations", async ({ page
   await page.emulateMedia({ reducedMotion: "reduce" }); const release = await holdEntry(page);
   await page.goto("/login", { waitUntil: "commit" });
   await expect(page.locator(".startup-logo")).toHaveCSS("animation-name", "none"); await expect(page.locator(".startup-orbit")).toHaveCSS("animation-name", "none");
-  release(); await expect(page.locator("#app-startup")).toHaveCount(0); await expect(page.getByLabel("Email", { exact: true })).toBeEditable();
+  release(); await expect(page.locator("#app-startup")).toHaveCount(0); await expect(page.getByLabel("Телефон или email", { exact: true })).toBeEditable();
 });
 
 test("failed entry offers reload and the next attempt recovers", async ({ page }) => {
@@ -39,7 +39,7 @@ test("failed entry offers reload and the next attempt recovers", async ({ page }
   await page.route(/\/src\/main\.tsx(?:\?.*)?$/, route => ++attempts === 1 ? route.abort("failed") : route.continue());
   await page.goto("/login", { waitUntil: "commit" });
   const retry = page.getByRole("button", { name: "Повторить загрузку" }); await expect(retry).toBeVisible(); await expect(page.locator("#startup-status")).toContainText("Не удалось открыть");
-  await retry.click(); await expect(page.locator("#app-startup")).toHaveCount(0); await expect(page.getByLabel("Email", { exact: true })).toBeEditable(); expect(attempts).toBe(2);
+  await retry.click(); await expect(page.locator("#app-startup")).toHaveCount(0); await expect(page.getByLabel("Телефон или email", { exact: true })).toBeEditable(); expect(attempts).toBe(2);
 });
 
 for (const role of ["admin", "dispatcher", "coach"] as const) {

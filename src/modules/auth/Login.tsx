@@ -39,6 +39,7 @@ import {
 
 interface LoginLocationState {
   from?: { pathname?: string };
+  invitationAccepted?: boolean;
 }
 
 const LoginPage: React.FC = () => {
@@ -55,7 +56,7 @@ const LoginPage: React.FC = () => {
     window.addEventListener("skillflow:startup-complete", show);
     return () => window.removeEventListener("skillflow:startup-complete", show);
   }, []);
-  const [email, setEmail] = useState("");
+  const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -72,7 +73,7 @@ const LoginPage: React.FC = () => {
     setError(null);
 
     try {
-      await login(email.trim(), password);
+      await login(identifier.trim(), password);
 
       const user = readStoredUser();
       const roles = user?.roles ?? [];
@@ -124,6 +125,9 @@ const LoginPage: React.FC = () => {
             <br />
             Продолжим с того места, где остановились.
           </p>
+          {(location.state as LoginLocationState | null)?.invitationAccepted && (
+            <p className="login-success" role="status">Пароль сохранён. Войдите по своему телефону или email и новому паролю.</p>
+          )}
           <form
             onSubmit={submit}
             aria-label="Вход в SkillFlow"
@@ -131,7 +135,7 @@ const LoginPage: React.FC = () => {
           >
             <FieldGroup>
               <Field data-disabled={loading || undefined}>
-                <FieldLabel htmlFor="login-email">Email</FieldLabel>
+                <FieldLabel htmlFor="login-identifier">Телефон или email</FieldLabel>
                 <InputGroup
                   className="login-input"
                   data-disabled={loading || undefined}
@@ -140,12 +144,12 @@ const LoginPage: React.FC = () => {
                     <Mail aria-hidden="true" />
                   </InputGroupAddon>
                   <InputGroupInput
-                    id="login-email"
-                    name="email"
-                    type="email"
-                    value={email}
+                    id="login-identifier"
+                    name="username"
+                    type="text"
+                    value={identifier}
                     onChange={(event) => {
-                      setEmail(event.target.value);
+                      setIdentifier(event.target.value);
                       setError(null);
                     }}
                     autoComplete="username"
@@ -153,7 +157,7 @@ const LoginPage: React.FC = () => {
                     spellCheck={false}
                     required
                     disabled={loading}
-                    placeholder="you@example.com"
+                    placeholder="+7 700 123 45 67 или you@example.com"
                   />
                 </InputGroup>
               </Field>
@@ -245,7 +249,7 @@ const LoginPage: React.FC = () => {
           </button>
           {helpOpen && (
             <div id="login-help" className="login-help">
-              Используйте email, на который создана ваша учётная запись. Если
+              Используйте телефон или email, указанный в вашей учётной записи. Если
               забыли пароль или ещё не получили доступ, обратитесь к
               администратору вашей школы или секции.
             </div>

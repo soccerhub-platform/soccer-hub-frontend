@@ -20,6 +20,8 @@ import {
 import { Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 
+import CoachInvitationDialog from "../../../shared/CoachInvitationDialog";
+import { useEmployeeAccess } from "../../../shared/useEmployeeAccess";
 import { useAuth } from "../../../shared/AuthContext";
 import { resolveApiUrl } from "../../../shared/api";
 import { useAdminBranch } from "../BranchContext";
@@ -136,6 +138,7 @@ const availabilityDays = [
 ];
 
 const CoachDetailsPage: React.FC = () => {
+  const access = useEmployeeAccess();
   const { coachId, section } = useParams<{ coachId: string; section: string }>();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -404,7 +407,7 @@ const CoachDetailsPage: React.FC = () => {
                   <div className="mt-1 line-clamp-1 text-sm text-slate-500">{trainerOverview?.branches?.length ? trainerOverview.branches.map((branch) => branch.name).join(" · ") : profile.description || "Филиал не указан"}</div>
                   <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm text-slate-500">
                     <span className="inline-flex items-center gap-1.5"><Phone className="h-4 w-4" />{profile.phone}</span>
-                    <span className="inline-flex items-center gap-1.5"><Mail className="h-4 w-4" />{profile.email}</span>
+                    <span className="inline-flex items-center gap-1.5"><Mail className="h-4 w-4" />{profile.email || "Email не указан"}</span>
                   </div>
                 </div>
               </div>
@@ -419,14 +422,15 @@ const CoachDetailsPage: React.FC = () => {
                       <DropdownMenuGroup>
                         <DropdownMenuItem asChild><a href={`https://wa.me/${profile.phone.replace(/\D/g, "")}`} target="_blank" rel="noreferrer"><MessageCircleMore /><span className="flex min-w-0 flex-col"><span>Написать в WhatsApp</span><span className="truncate text-xs text-muted-foreground">{profile.phone}</span></span></a></DropdownMenuItem>
                         <DropdownMenuItem asChild><a href={`tel:${profile.phone}`}><Phone /><span className="flex min-w-0 flex-col"><span>Позвонить</span><span className="truncate text-xs text-muted-foreground">{profile.phone}</span></span></a></DropdownMenuItem>
-                        <DropdownMenuItem asChild><a href={`mailto:${profile.email}`}><Mail /><span className="flex min-w-0 flex-col"><span>Написать на email</span><span className="truncate text-xs text-muted-foreground">{profile.email}</span></span></a></DropdownMenuItem>
+                        {profile.email && <DropdownMenuItem asChild><a href={`mailto:${profile.email}`}><Mail /><span className="flex min-w-0 flex-col"><span>Написать на email</span><span className="truncate text-xs text-muted-foreground">{profile.email || "Email не указан"}</span></span></a></DropdownMenuItem>}
                       </DropdownMenuGroup>
                     </DropdownMenuContent>
                   </DropdownMenu>
                   <ActionMenu label="Еще" items={[
                     { key: "work-status", label: "Изменить рабочий статус", onSelect: () => openDrawer("work-status") },
                     { key: "availability", label: "Настроить доступность", onSelect: () => openDrawer("availability") },
-                    { key: "reset-password", label: "Сбросить пароль", onSelect: () => openDrawer("reset-password") },
+                    { key: "invitation", label: "Приглашение", disabled: !access.can("TEAM_WRITE"), onSelect: () => openDrawer("invitation") },
+                    { key: "reset-password", label: "Сбросить пароль", disabled: !profile.active, onSelect: () => openDrawer("reset-password") },
                     { key: "account-status", label: profile.active ? "Отключить аккаунт" : "Включить аккаунт", danger: profile.active, separatorBefore: true, disabled: updating, onSelect: () => void toggleStatus() },
                   ]} />
                   <Button type="button" onClick={() => openDrawer("edit-coach")}>
@@ -474,6 +478,7 @@ const CoachDetailsPage: React.FC = () => {
               onAvatarChanged={(avatar) => setProfile((current) => current ? { ...current, avatar } : current)}
             />
           ) : null}
+          {activeDrawer === "invitation" && access.can("TEAM_WRITE") ? <CoachInvitationDialog coachId={profile.coachId} phone={profile.phone} role="admin" onClose={closeDrawer} /> : null}
           {activeDrawer === "reset-password" ? (
             <ResetCoachPasswordModal
               coachName={`${profile.firstName} ${profile.lastName}`}

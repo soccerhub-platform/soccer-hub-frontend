@@ -402,8 +402,8 @@ const LeadKanbanPage: React.FC = () => {
 
   return (
     <PageShell className="min-w-0 max-w-[1540px] gap-3! sm:gap-5!">
-      <PageHeader title="Лиды" className="flex-row! items-center [&_p]:hidden sm:[&_p]:block" description="От первого обращения до первого занятия."
-        actions={<Button type="button" onClick={() => setShowCreateModal(true)}><Plus className="h-4 w-4" />Новый лид</Button>}
+      <PageHeader title="Заявки" className="flex-row! items-center [&_p]:hidden sm:[&_p]:block" description="От первого обращения до первого занятия."
+        actions={<Button type="button" onClick={() => setShowCreateModal(true)}><Plus className="h-4 w-4" />Добавить заявку</Button>}
       />
       <section aria-label="Обзор лидов" className="overflow-hidden rounded-xl border border-border bg-background">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">

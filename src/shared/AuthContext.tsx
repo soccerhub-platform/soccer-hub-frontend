@@ -19,14 +19,17 @@ export type Role = string;
 
 export interface AuthContextType {
   user: User | null;
-  login: (email: string, password: string, role?: string) => Promise<void>;
+  login: (identifier: string, password: string, role?: string) => Promise<void>;
   logout: () => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-export const buildLoginPayload = (email: string, password: string, role?: string) =>
-  role ? { email, password, role } : { email, password };
+export const buildLoginPayload = (identifier: string, password: string, role?: string) => {
+  const login = identifier.trim();
+  const payload = login.includes('@') ? { email: login, password } : { login, password };
+  return role ? { ...payload, role } : payload;
+};
 
 export const AuthProvider: React.FC<React.PropsWithChildren> = ({ children }) => {
   const [user, setUser] = useState<User | null>(() => readStoredUser());
@@ -37,13 +40,13 @@ export const AuthProvider: React.FC<React.PropsWithChildren> = ({ children }) =>
     });
   }, []);
 
-  const login = async (email: string, password: string, role?: string) => {
+  const login = async (identifier: string, password: string, role?: string) => {
     const response = await fetch(getApiUrl('/auth/login'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       // Role is optional: the default login must preserve every role returned by the server.
       // Supplying ADMIN here locked dispatchers and coaches out before routing could run.
-      body: JSON.stringify(buildLoginPayload(email, password, role)),
+      body: JSON.stringify(buildLoginPayload(identifier, password, role)),
     });
 
     if (!response.ok) {
@@ -53,7 +56,7 @@ export const AuthProvider: React.FC<React.PropsWithChildren> = ({ children }) =>
     const data = await response.json();
 
     const newUser: User = {
-      email,
+      email: data.email || identifier.trim(),
       roles: Array.isArray(data.roles) && data.roles.length > 0 ? data.roles : role ? [role] : [],
       accessToken: data.accessToken,
       refreshToken: data.refreshToken,

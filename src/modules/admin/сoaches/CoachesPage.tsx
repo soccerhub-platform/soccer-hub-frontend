@@ -975,7 +975,7 @@ const CoachRow: React.FC<{
             </div>
             <div className="mt-1 flex items-center gap-1.5 text-xs text-slate-500">
               <Mail className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-              <span className="truncate">{coach.email}</span>
+              <span className="truncate">{coach.email || "Email не указан"}</span>
             </div>
             <div className="mt-1 flex items-center gap-1.5 text-xs text-slate-500">
               <Phone className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
@@ -2037,7 +2037,7 @@ export const EditCoachModal: React.FC<{
   const initialForm = {
     firstName: profile.firstName,
     lastName: profile.lastName,
-    email: profile.email,
+    email: profile.email ?? "",
     phone: profile.phone,
     specialization: profile.specialization ?? "",
     birthDate: profile.birthDate ?? "",
@@ -2046,7 +2046,7 @@ export const EditCoachModal: React.FC<{
   const [form, setForm] = useState({
     firstName: profile.firstName,
     lastName: profile.lastName,
-    email: profile.email,
+    email: profile.email ?? "",
     phone: profile.phone,
     specialization: profile.specialization ?? "",
     birthDate: profile.birthDate ?? "",
@@ -2111,11 +2111,11 @@ export const EditCoachModal: React.FC<{
 
   const submit = async () => {
     if (!isDirty || loading) return;
-    if (!form.firstName.trim() || !form.lastName.trim() || !form.email.trim() || !form.phone.trim()) {
+    if (!form.firstName.trim() || !form.lastName.trim() || !form.phone.trim()) {
       toast.error("Заполните обязательные поля");
       return;
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
+    if (form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
       setEmailError("Неверный формат email");
       return;
     }
@@ -2132,7 +2132,7 @@ export const EditCoachModal: React.FC<{
         {
           firstName: form.firstName.trim(),
           lastName: form.lastName.trim(),
-          email: form.email.trim(),
+          email: form.email.trim() || null,
           phone: form.phone.trim(),
           specialization: form.specialization.trim() || undefined,
           birthDate: form.birthDate || undefined,
@@ -2254,7 +2254,7 @@ export const EditCoachModal: React.FC<{
             onChange={(event) => setForm({ ...form, lastName: event.target.value })}
           />
         </FormField>
-        <FormField label="Email*">
+        <FormField label="Email (необязательно)">
           <Input
             type="email"
             className={formControlClassName}

@@ -4,6 +4,7 @@ import { finishStartup } from './shared/brand/startup';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './shared/AuthContext';
 import LoginPage from './modules/auth/Login';
+const CoachInvitationPage = React.lazy(() => import('./modules/auth/CoachInvitationPage'));
 import AccessDeniedPage from './shared/AccessDeniedPage';
 import { Toaster } from 'react-hot-toast';
 
@@ -60,6 +61,7 @@ const App: React.FC = () => {
         <Routes>
           <Route path="/" element={<Navigate to="/login" replace />} />
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/invite/coach" element={<CoachInvitationPage />} />
           <Route path="/403" element={<AccessDeniedPage />} />
           {/* Dispatcher module */}
           <Route path="/dispatcher/*" element={<DispatcherRoutes />} />

@@ -94,7 +94,7 @@ export const validatePasswordForm = (
 export type ProfileDetails = {
   firstName: string;
   lastName: string;
-  email: string;
+  email: string | null;
   phone: string;
   specialization?: string | null;
   bio?: string | null;
@@ -126,6 +126,7 @@ export type ProfileGateway = {
 
 export function validateProfile(
   profile: BaseUserProfileUpdate,
+  options: { emailOptional?: boolean } = {},
 ): Partial<Record<keyof BaseUserProfileUpdate, string>> {
   const errors: Partial<Record<keyof BaseUserProfileUpdate, string>> = {};
   if (!profile.firstName.trim()) errors.firstName = "Укажите имя";
@@ -135,7 +136,7 @@ export function validateProfile(
     profile.phone.replace(/\D/g, "").length < 7
   )
     errors.phone = "Укажите корректный телефон";
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(profile.email.trim()))
+  if (!(options.emailOptional && !profile.email.trim()) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(profile.email.trim()))
     errors.email = "Укажите корректный email";
   return errors;
 }

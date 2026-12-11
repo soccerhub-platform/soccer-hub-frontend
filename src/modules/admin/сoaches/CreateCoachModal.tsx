@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useAuth } from '../../../shared/AuthContext';
 import { useAdminBranch } from '../BranchContext';
 import { CoachApi } from './coach.api';
+import CoachInvitationDialog, { type CoachInvitation } from '../../../shared/CoachInvitationDialog';
 import toast from 'react-hot-toast';
 import { ApiError } from '../../../shared/api';
 import {
@@ -40,8 +41,9 @@ const CreateCoachModal: React.FC<Props> = ({ onClose, onCreated }) => {
   });
 
   const [loading, setLoading] = useState(false);
-  const [createdPassword, setCreatedPassword] = useState<string | null>(null);
+  const [created, setCreated] = useState<{ coachId: string; invitation: CoachInvitation } | null>(null);
   const [emailError, setEmailError] = useState<string | null>(null);
+  const [phoneError, setPhoneError] = useState<string | null>(null);
   const [showExtra, setShowExtra] = useState(false);
 
   const handleSubmit = async () => {
@@ -57,7 +59,6 @@ const CreateCoachModal: React.FC<Props> = ({ onClose, onCreated }) => {
     if (
       !form.firstName.trim() ||
       !form.lastName.trim() ||
-      !form.email.trim() ||
       !form.phone.trim()
     ) {
       toast.error('Заполните все поля');
@@ -65,8 +66,9 @@ const CreateCoachModal: React.FC<Props> = ({ onClose, onCreated }) => {
     }
 
     setEmailError(null);
+    setPhoneError(null);
 
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
+    if (form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
       setEmailError('Неверный формат email');
       return;
     }
@@ -78,11 +80,11 @@ const CreateCoachModal: React.FC<Props> = ({ onClose, onCreated }) => {
 
     setLoading(true);
     try {
-      const created = await CoachApi.create(
+      const result = await CoachApi.create(
         {
           firstName: form.firstName.trim(),
           lastName: form.lastName.trim(),
-          email: form.email.trim(),
+          email: form.email.trim() || null,
           phone: normalizePhoneForSubmit(form.phone),
           branchId,
           specialization: form.specialization.trim() || undefined,
@@ -91,17 +93,15 @@ const CreateCoachModal: React.FC<Props> = ({ onClose, onCreated }) => {
         },
         token
       );
-      const password = created.tempPassword ?? created.temporaryPassword ?? null;
-      if (password) {
-        setCreatedPassword(password);
-      } else {
-        onClose();
-      }
+      setCreated(result);
 
       toast.success('Тренер успешно создан');
       onCreated();
     } catch (e) {
-      console.error(e);
+      if (e instanceof ApiError && (e.fields?.phone || e.message.toLowerCase().includes('телефон'))) {
+        setPhoneError(e.fields?.phone ?? e.message);
+        return;
+      }
       if (e instanceof ApiError && (e.fields?.email || e.message.toLowerCase().includes('email'))) {
         setEmailError(e.fields?.email ?? 'Email уже используется');
         return;
@@ -114,10 +114,10 @@ const CreateCoachModal: React.FC<Props> = ({ onClose, onCreated }) => {
 
   return (
     <>
-      {!createdPassword ? (
+      {!created ? (
       <ModalShell
         title="Добавить тренера"
-        description="Создайте учетную запись тренера и привяжите ее к текущему филиалу."
+        description="Укажите имя и телефон. Тренер получит доступ по одноразовой ссылке."
         onClose={onClose}
         closeDisabled={loading}
         maxWidthClassName="max-w-lg"
@@ -144,7 +144,7 @@ const CreateCoachModal: React.FC<Props> = ({ onClose, onCreated }) => {
             onChange={(v) => setForm({ ...form, lastName: v })}
           />
           <CoachInputField
-            label="Email*"
+            label="Email (необязательно)"
             type="email"
             value={form.email}
             error={emailError}
@@ -156,7 +156,8 @@ const CreateCoachModal: React.FC<Props> = ({ onClose, onCreated }) => {
           <CoachInputField
             label="Телефон*"
             value={form.phone}
-            onChange={(v) => setForm({ ...form, phone: v })}
+            error={phoneError}
+            onChange={(v) => { setPhoneError(null); setForm({ ...form, phone: v }); }}
             placeholder="+7 777 123 45 67"
             type="tel"
           />
@@ -193,39 +194,11 @@ const CreateCoachModal: React.FC<Props> = ({ onClose, onCreated }) => {
           ) : null}
         </div>
         <p className="mt-3 text-xs leading-5 text-slate-500">
-          После создания будет показан временный пароль. Тренеру потребуется сменить его при первом входе.
+          После создания появится ссылка-приглашение. Передайте её тренеру, чтобы он сам установил пароль. Логином будет номер телефона.
         </p>
       </ModalShell>
       ) : null}
-      {createdPassword ? (
-      <ModalShell
-        title="Тренер создан"
-        description="Временный пароль показан один раз."
-        onClose={() => {
-          setCreatedPassword(null);
-          onClose();
-        }}
-        maxWidthClassName="max-w-md"
-        footer={
-          <div className="flex justify-end">
-            <Button
-              type="button"
-              onClick={() => {
-                setCreatedPassword(null);
-                onClose();
-              }}
-            >
-              Готово
-            </Button>
-          </div>
-        }
-      >
-        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-          <code className="ui-section-title">{createdPassword}</code>
-        </div>
-        <p className="mt-2 text-xs text-rose-600">Сохраните пароль сейчас. Повторно он показан не будет.</p>
-      </ModalShell>
-      ) : null}
+      {created ? <CoachInvitationDialog coachId={created.coachId} phone={normalizePhoneForSubmit(form.phone)} invitation={created.invitation} role="admin" onClose={onClose} /> : null}
     </>
   );
 };

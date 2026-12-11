@@ -4,7 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 
 async function signIn(page: Page) {
   await openPage(page, "/login");
-  await page.getByLabel("Email", { exact: true }).fill(process.env.E2E_EMAIL || "");
+  await page.getByLabel("Телефон или email", { exact: true }).fill(process.env.E2E_EMAIL || "");
   await page.getByLabel("Пароль", { exact: true }).fill(process.env.E2E_PASSWORD || "");
   const login = page.waitForResponse(r => r.url().endsWith("/auth/login") && r.request().method() === "POST");
   await page.getByRole("button", { name: "Войти", exact: true }).click();
@@ -20,7 +20,7 @@ async function signIn(page: Page) {
 test("new lead from dashboard: opens the existing form, cancel and reopen", async ({ page }) => {
   await signIn(page);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
-  await page.getByRole("link", { name: "Новый лид", exact: true }).click();
+  await page.getByRole("link", { name: /^Добавить заявку/ }).click();
   await expect(page).toHaveURL(/\/admin\/leads\?action=create$/);
   const dialog = page.getByRole("dialog", { name: "Новый лид", exact: true });
   await expect(dialog).toBeVisible();
@@ -32,7 +32,7 @@ test("new lead from dashboard: opens the existing form, cancel and reopen", asyn
   await expect(dialog).toHaveCount(0);
   await expect(page).toHaveURL(/\/admin\/leads$/);
   await page.reload(); await expect(dialog).toHaveCount(0);
-  await page.getByRole("button", { name: "Новый лид", exact: true }).click();
+  await page.getByRole("button", { name: "Добавить заявку", exact: true }).click();
   await expect(dialog).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
@@ -49,7 +49,7 @@ test("new lead deep link: reload, close preserves filters, browser history", asy
   await expect(page).toHaveURL(/\/admin\/leads\?scope=ALL&status=NEW&view=list$/);
   await expect(dialog).toHaveCount(0);
   await openPage(page, "/admin/dashboard");
-  await page.getByRole("link", { name: "Новый лид", exact: true }).click();
+  await page.getByRole("link", { name: /^Добавить заявку/ }).click();
   await expect(dialog).toBeVisible();
   await page.goBack(); await expect(page).toHaveURL(/\/admin\/dashboard$/);
   await page.goForward(); await expect(dialog).toBeVisible();
@@ -69,7 +69,7 @@ test("new lead from dashboard: validates and submits once with the selected bran
     created = { id: "dashboard-test-lead", status: "NEW", leadType: payload.leadType, source: "ADMIN", primaryContact: payload.primaryContact, participants: payload.participants, createdAt: new Date().toISOString(), actions: [] };
     return route.fulfill({ status: 201, json: { leadIds: ["dashboard-test-lead"] } });
   });
-  await page.getByRole("link", { name: "Новый лид", exact: true }).click();
+  await page.getByRole("link", { name: /^Добавить заявку/ }).click();
   const dialog = page.getByRole("dialog", { name: "Новый лид", exact: true });
   await dialog.getByRole("button", { name: "Далее", exact: true }).click();
   await expect(dialog.getByRole("alert")).toContainText("Укажите имя контактного лица");

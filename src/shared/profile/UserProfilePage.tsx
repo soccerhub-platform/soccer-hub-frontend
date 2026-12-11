@@ -239,7 +239,7 @@ export default function UserProfilePage({
   async function submitProfile(event: React.FormEvent) {
     event.preventDefault();
     clearError("profile");
-    const invalid = validateProfile(form);
+    const invalid = validateProfile(form, { emailOptional: coach });
     setFieldErrors(invalid);
     if (Object.keys(invalid).length) {
       requestAnimationFrame(() =>
@@ -262,8 +262,9 @@ export default function UserProfilePage({
       setData(updated);
       setForm(toForm(updated));
       const auth = readStoredUser();
-      if (auth && auth.email !== updated.email)
-        writeStoredUser({ ...auth, email: updated.email });
+      const identifier = updated.email || updated.phone;
+      if (auth && auth.email !== identifier)
+        writeStoredUser({ ...auth, email: identifier });
       toast.success("Профиль сохранен");
     } catch (error) {
       setErrors((previous) => ({
@@ -402,7 +403,7 @@ export default function UserProfilePage({
           <h2 className="ui-detail-title">
             {data.firstName} {data.lastName}
           </h2>
-          <p className="profile-email">{data.email}</p>
+          <p className="profile-email">{data.email || data.phone}</p>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <StatusBadge
               tone={data.status === "ACTIVE" ? "success" : "neutral"}
@@ -470,7 +471,7 @@ export default function UserProfilePage({
                         name={key}
                         type={type}
                         autoComplete={autoComplete}
-                        required
+                        required={key !== "email" || !coach}
                         maxLength={key === "phone" ? 20 : 255}
                         value={form[key]}
                         aria-invalid={Boolean(fieldErrors[key]) || undefined}
@@ -488,6 +489,7 @@ export default function UserProfilePage({
                           }));
                         }}
                       />
+                      {key === "email" && coach && <FieldDescription>Необязательно. Для входа можно использовать телефон.</FieldDescription>}
                       <FieldError id={`profile-${key}-error`}>
                         {fieldErrors[key]}
                       </FieldError>

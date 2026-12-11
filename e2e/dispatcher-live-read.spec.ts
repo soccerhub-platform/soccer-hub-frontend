@@ -19,7 +19,7 @@ test('dispatcher live: sections and all-time API without business writes', async
     }
   });
   await openPage(page, '/login');
-  await page.getByLabel('Email').fill(account.email);
+  await page.getByLabel('Телефон или email').fill(account.email);
   await page.getByLabel('Пароль', { exact: true }).fill(account.password);
   await page.getByRole('button', { name: 'Войти', exact: true }).click();
   await expect(page).toHaveURL(/\/dispatcher\//);

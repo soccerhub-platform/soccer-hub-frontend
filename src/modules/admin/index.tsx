@@ -8,6 +8,7 @@ const TasksPage=React.lazy(()=>import("./operations/TasksPage"));
 const ReportsPage=React.lazy(()=>import("./operations/ReportsPage"));
 const OperationsListPage=React.lazy(()=>import("./operations/OperationsListPage"));
 const Dashboard = React.lazy(() => import('./Dashboard'));
+const MorePage = React.lazy(() => import('./MorePage'));
 const ContractsPage = React.lazy(() => import('./Contracts'));
 const PaymentsPage = React.lazy(() => import('./Payments'));
 const UsersPage = React.lazy(() => import('./Users'));
@@ -58,6 +59,7 @@ const AdminRoutes: React.FC = () => {
             <Route element={<AdminLayout />}>
               <Route index element={<Dashboard />} />
               <Route path="dashboard" element={<Dashboard />} />
+              <Route path="more" element={<MorePage />} />
               <Route path="tasks" element={<TasksPage/>}/>
               <Route path="reports" element={<ReportsPage/>}/>
               <Route path="capacity" element={<OperationsListPage kind="capacity" key="capacity"/>}/>

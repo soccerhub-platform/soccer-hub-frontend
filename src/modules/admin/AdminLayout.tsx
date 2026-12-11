@@ -3,8 +3,9 @@ import NotificationBell from "../../shared/notifications/NotificationBell";
 import { apiClient } from "../../shared/api";
 import "./admin-workspace.css";
 import React, { useEffect, useState } from "react";
-import { NavLink, useNavigate } from "react-router-dom";
-import { CalendarDays, ChevronLeft, ChevronRight, CircleUserRound, ClipboardCheck, CreditCard, FileText, GraduationCap, House, LayoutDashboard, LogOut, Menu, User, Users } from "lucide-react";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
+import { ChevronLeft, ChevronRight, LogOut, Menu, User } from "lucide-react";
+import { ADMIN_MORE_ITEMS, ADMIN_MORE_NAV, ADMIN_NAV_GROUPS, adminRouteMatches } from "./admin-navigation";
 import { useAuth } from "../../shared/AuthContext";
 import { useEmployeeAccess } from "../../shared/useEmployeeAccess";
 import { ErrorState, LoadingState } from "../../shared/ui";
@@ -18,31 +19,23 @@ type AdminNavItem = {
   to: string;
   label: string;
   icon: React.ComponentType<React.SVGProps<SVGSVGElement>>;
-  end?: boolean;
+  active: boolean;
 };
-
-const MAIN_NAV_ITEMS: AdminNavItem[] = [
-  { to: "/admin/dashboard", label: "Главная", icon: House, end: true },
-  {to:"/admin/tasks",label:"Задачи",icon:ClipboardCheck},
-  { to: "/admin/leads", label: "Лиды", icon: LayoutDashboard },
-  { to: "/admin/trials", label: "Пробные", icon: ClipboardCheck },
-  { to: "/admin/clients", label: "Клиенты", icon: User },
-  { to: "/admin/students", label: "Ученики", icon: GraduationCap },
-  { to: "/admin/coaches", label: "Тренеры", icon: CircleUserRound },
-  { to: "/admin/groups", label: "Группы", icon: Users },
-  { to: "/admin/schedule", label: "Занятия", icon: CalendarDays },
-  { to: "/admin/contracts", label: "Договоры", icon: FileText },
-  { to: "/admin/payments", label: "Платежи", icon: CreditCard },
-  {to:"/admin/debts",label:"Задолженность",icon:CreditCard},
-  {to:"/admin/capacity",label:"Загрузка групп",icon:Users},
-  {to:"/admin/reports",label:"Отчёты",icon:LayoutDashboard},
-];
 
 const AdminLayout: React.FC = () => {
   const { logout, user } = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const access = useEmployeeAccess();
-  const navItems = MAIN_NAV_ITEMS.filter(item => access.canVisit(item.to));
+  const navItems: AdminNavItem[] = ADMIN_NAV_GROUPS.flatMap(group => {
+    const first = group.items.find(item => !("hidden" in item) && access.canVisit(item.to));
+    return first ? [{ to: first.to, label: group.label, icon: group.icon, active: group.items.some(item => adminRouteMatches(pathname, item.to)) || (first.to === "/admin/dashboard" && pathname === "/admin") }] : [];
+  });
+  const moreItems = ADMIN_MORE_ITEMS.filter(item => access.canVisit(item.to));
+  if (moreItems.length) navItems.push({ ...ADMIN_MORE_NAV, active: pathname === ADMIN_MORE_NAV.to || moreItems.some(item => adminRouteMatches(pathname, item.to)) });
+  const currentGroup = ADMIN_NAV_GROUPS.find(group => group.items.some(item => adminRouteMatches(pathname, item.to)));
+  const sectionItems = currentGroup?.items.filter(item => !("hidden" in item) && access.canVisit(item.to)) ?? [];
+  const moreSection = moreItems.find(item => adminRouteMatches(pathname, item.to));
   const { branchName, setBranch } = useAdminBranch();
   const branchLabel = branchName === "Main Branch" ? "Главный филиал" : branchName;
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
@@ -79,7 +72,7 @@ const AdminLayout: React.FC = () => {
     navigate("/login");
   };
 
-  const navLinkClasses = ({ isActive }: { isActive: boolean }) =>
+  const navLinkClasses = (isActive: boolean) =>
     `group relative mx-3 flex items-center rounded-lg text-[13px] font-medium transition-colors duration-150 ${
       sidebarCollapsed ? "justify-center px-0 py-3" : "gap-2.5 px-3 py-2"
     } ${
@@ -91,25 +84,23 @@ const AdminLayout: React.FC = () => {
   const renderNavItem = (item: AdminNavItem) => {
     const Icon = item.icon;
     return (
-      <NavLink
+      <Link
         key={item.to}
         to={item.to}
-        className={navLinkClasses}
-        end={item.end}
+        className={navLinkClasses(item.active)}
+        aria-current={item.active ? "page" : undefined}
         title={sidebarCollapsed ? item.label : undefined}
         aria-label={item.label}
       >
-        {({ isActive }) => (
           <>
             <Icon
               className={`h-[18px] w-[18px] shrink-0 ${
-                isActive ? "text-admin-600" : "text-slate-400 group-hover:text-admin-600"
+                item.active ? "text-admin-600" : "text-slate-400 group-hover:text-admin-600"
               }`}
             />
             {!sidebarCollapsed ? <span className="min-w-0 truncate">{item.label}</span> : null}
           </>
-        )}
-      </NavLink>
+      </Link>
     );
   };
 
@@ -154,7 +145,7 @@ const AdminLayout: React.FC = () => {
           {!sidebarCollapsed ? (
             <div className="mb-3 px-6 text-[10px] font-semibold uppercase tracking-widest text-slate-500">Рабочее пространство</div>
           ) : null}
-          {navItems.map((item) => <React.Fragment key={item.to}>{!sidebarCollapsed && (item.to === "/admin/clients" || item.to === "/admin/contracts") && <div className="px-6 pb-2 pt-6 text-[10px] font-semibold uppercase tracking-widest text-slate-500">{item.to === "/admin/clients" ? "Клуб и занятия" : "Финансы"}</div>}{renderNavItem(item)}</React.Fragment>)}
+          {navItems.map(renderNavItem)}
         </nav>
 
         <div className="px-3 pb-4 pt-2">
@@ -190,12 +181,16 @@ const AdminLayout: React.FC = () => {
           setBranch(branch.branchId, branch.name);
         }} /></header>
         <main id="admin-main" tabIndex={-1} className="admin-content min-w-0 flex-1 overflow-y-auto p-3 text-[0.95rem] sm:p-6">
+          {sectionItems.length > 1 && <nav aria-label={currentGroup?.label} className="mb-5 flex gap-1 overflow-x-auto border-b border-slate-200">
+            {sectionItems.map(item => <Link key={item.to} to={item.to} aria-current={adminRouteMatches(pathname, item.to) ? "page" : undefined} className={`whitespace-nowrap border-b-2 px-4 py-3 text-sm font-medium ${adminRouteMatches(pathname, item.to) ? "border-blue-600 text-blue-700" : "border-transparent text-slate-600 hover:text-slate-900"}`}>{item.label}</Link>)}
+          </nav>}
+          {moreSection && <Link to="/admin/more" className="mb-4 inline-flex items-center gap-1 text-sm text-slate-600 hover:text-blue-700"><ChevronLeft className="size-4" />Все разделы</Link>}
           {access.error ? <ErrorState message="Не удалось загрузить права доступа" onRetry={access.reload} /> : access.loading ? <LoadingState label="Загрузка прав…" /> : !access.canViewCurrent ? <ErrorState message="Руководитель не предоставил доступ к этому разделу" onRetry={access.reload} /> : <>{access.readOnly && <p role="status" className="mb-4 text-sm text-muted-foreground">Доступен только просмотр. Для изменения данных обратитесь к руководителю.</p>}<AnimatedRouteOutlet /></>}
 
         </main>
       </div>
       {mobileMenuOpen && <ModalShell title="Разделы" description={branchLabel || "Рабочее пространство"} placement="right" maxWidthClassName="max-w-sm" onClose={() => setMobileMenuOpen(false)}>
-        <nav aria-label="Мобильное меню" className="grid gap-1">{navItems.map(item => <NavLink key={item.to} to={item.to} onClick={() => setMobileMenuOpen(false)} className={({isActive}) => `flex items-center gap-3 rounded-lg p-3 text-sm ${isActive ? "bg-blue-50 text-blue-700" : "text-slate-700"}`}><item.icon className="h-4 w-4"/>{item.label}</NavLink>)}
+        <nav aria-label="Мобильное меню" className="grid gap-1">{navItems.map(item => <Link key={item.to} to={item.to} aria-current={item.active ? "page" : undefined} onClick={() => setMobileMenuOpen(false)} className={`flex items-center gap-3 rounded-lg p-3 text-sm ${item.active ? "bg-blue-50 text-blue-700" : "text-slate-700"}`}><item.icon className="h-4 w-4"/>{item.label}</Link>)}
           <NavLink to="/admin/profile" className="rounded-lg p-3 text-sm text-slate-700" onClick={() => setMobileMenuOpen(false)}>Профиль</NavLink>
           <button onClick={handleLogout} className="rounded-lg p-3 text-left text-sm text-rose-700">Выйти</button>
         </nav>

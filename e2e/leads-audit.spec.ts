@@ -29,7 +29,7 @@ test.afterEach(async ({request}, info) => {
 async function login(page: Page) {
   if (!process.env.E2E_EMAIL || !process.env.E2E_PASSWORD) throw new Error("Set E2E_EMAIL and E2E_PASSWORD for a local test account.");
   await openPage(page, "/login");
-  await page.getByLabel("Email", {exact:true}).fill(process.env.E2E_EMAIL);
+  await page.getByLabel("Телефон или email", {exact:true}).fill(process.env.E2E_EMAIL);
   await page.getByLabel("Пароль", {exact:true}).fill(process.env.E2E_PASSWORD);
   const responsePromise = page.waitForResponse(r => r.url().endsWith("/auth/login") && r.request().method() === "POST");
   await page.getByRole("button", {name:"Войти", exact:true}).click();

@@ -11,6 +11,11 @@ const profile = {
   email: "anna@example.test",
 };
 describe("profile input validation", () => {
+  it("allows an omitted coach email while keeping email required for other roles", () => {
+    expect(validateProfile({ ...profile, email: "" }, { emailOptional: true })).toEqual({});
+    expect(validateProfile({ ...profile, email: "" })).toHaveProperty("email");
+    expect(validateProfile({ ...profile, email: "invalid" }, { emailOptional: true })).toHaveProperty("email");
+  });
   it("accepts contacts and catches missing names, malformed phone and email", () => {
     expect(validateProfile(profile)).toEqual({});
     expect(

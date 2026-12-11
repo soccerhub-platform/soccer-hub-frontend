@@ -6,7 +6,7 @@ async function open(page: Page) {
   await expect(page.locator("#app-startup")).toHaveCount(0);
 }
 
-test("login: layout, keyboard, native validation, visibility and help", async ({
+test("login: layout, keyboard, required fields and phone login, visibility and help", async ({
   page,
 }) => {
   let requests = 0;
@@ -20,10 +20,10 @@ test("login: layout, keyboard, native validation, visibility and help", async ({
   ).toBeVisible();
   await page.getByRole("button", { name: "Войти", exact: true }).click();
   expect(requests).toBe(0);
-  await page.getByLabel("Email", { exact: true }).fill("invalid");
+  await page.getByLabel("Телефон или email", { exact: true }).fill("+7 (700) 123-45-67");
   await page.getByLabel("Пароль", { exact: true }).fill("secret123");
   await page.getByRole("button", { name: "Войти", exact: true }).click();
-  expect(requests).toBe(0);
+  await expect.poll(() => requests).toBe(1);
   await page.getByRole("button", { name: "Показать пароль" }).click();
   await expect(page.getByLabel("Пароль", { exact: true })).toHaveAttribute(
     "type",
@@ -41,12 +41,12 @@ test("login: layout, keyboard, native validation, visibility and help", async ({
   await expect(
     page.getByRole("button", { name: "Не получается войти?" }),
   ).toHaveAttribute("aria-expanded", "true");
-  await page.getByLabel("Email", { exact: true }).fill("person@example.test");
+  await page.getByLabel("Телефон или email", { exact: true }).fill("person@example.test");
   await page.getByLabel("Пароль", { exact: true }).press("Enter");
   await expect(
-    page.getByRole("alert").filter({ hasText: "Проверьте email и пароль" }),
+    page.getByRole("alert").filter({ hasText: "Проверьте телефон или email и пароль" }),
   ).toBeVisible();
-  expect(requests).toBe(1);
+  expect(requests).toBe(2);
   const audit = await new AxeBuilder({ page })
     .include(".login-page")
     .withTags(["wcag2a", "wcag2aa"])
@@ -73,13 +73,13 @@ test("login: pending state prevents duplicate submissions and recovers after ser
     return route.fulfill({ status: 503, json: {} });
   });
   await open(page);
-  await page.getByLabel("Email", { exact: true }).fill("person@example.test");
+  await page.getByLabel("Телефон или email", { exact: true }).fill("person@example.test");
   await page.getByLabel("Пароль", { exact: true }).fill("secret123");
   await page.getByRole("button", { name: "Войти", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Проверяем доступ..." }),
   ).toBeDisabled();
-  await expect(page.getByLabel("Email", { exact: true })).toBeDisabled();
+  await expect(page.getByLabel("Телефон или email", { exact: true })).toBeDisabled();
   await expect(page.getByLabel("Пароль", { exact: true })).toBeDisabled();
   await page.keyboard.press("Enter");
   expect(requests).toBe(1);
@@ -90,7 +90,7 @@ test("login: pending state prevents duplicate submissions and recovers after ser
   await expect(
     page.getByRole("button", { name: "Войти", exact: true }),
   ).toBeEnabled();
-  await page.getByLabel("Email", { exact: true }).fill("new@example.test");
+  await page.getByLabel("Телефон или email", { exact: true }).fill("new@example.test");
   await expect(page.locator(".login-error")).toHaveCount(0);
 });
 
@@ -103,7 +103,7 @@ for (const [status, text] of [
       route.fulfill({ status, json: {} }),
     );
     await open(page);
-    await page.getByLabel("Email", { exact: true }).fill("person@example.test");
+    await page.getByLabel("Телефон или email", { exact: true }).fill("person@example.test");
     await page.getByLabel("Пароль", { exact: true }).fill("secret123");
     await page.getByRole("button", { name: "Войти", exact: true }).click();
     await expect(page.locator(".login-error")).toContainText(text);
@@ -115,7 +115,7 @@ test("login: network failure preserves inputs and allows retry", async ({
 }) => {
   await page.route("**/api/auth/login", (route) => route.abort("failed"));
   await open(page);
-  await page.getByLabel("Email", { exact: true }).fill("person@example.test");
+  await page.getByLabel("Телефон или email", { exact: true }).fill("person@example.test");
   await page.getByLabel("Пароль", { exact: true }).fill("secret123");
   await page.getByRole("button", { name: "Войти", exact: true }).click();
   await expect(page.locator(".login-error")).toContainText("Нет соединения");
@@ -149,7 +149,7 @@ for (const [role, home] of [
       return route.fulfill({ json });
     });
     await open(page);
-    await page.getByLabel("Email", { exact: true }).fill("person@example.test");
+    await page.getByLabel("Телефон или email", { exact: true }).fill("person@example.test");
     await page.getByLabel("Пароль", { exact: true }).fill("secret123");
     await page.getByRole("button", { name: "Войти", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(home));
@@ -174,7 +174,7 @@ test("login: required password change redirects correctly", async ({
     }),
   );
   await open(page);
-  await page.getByLabel("Email", { exact: true }).fill("person@example.test");
+  await page.getByLabel("Телефон или email", { exact: true }).fill("person@example.test");
   await page.getByLabel("Пароль", { exact: true }).fill("secret123");
   await page.getByRole("button", { name: "Войти", exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/change-password\?redirect=\/login/);
@@ -183,7 +183,7 @@ test("login: required password change redirects correctly", async ({
 test("login: reduced motion disables decorative movement", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await open(page);
-  await expect(page.getByLabel("Email", { exact: true })).toBeEditable();
+  await expect(page.getByLabel("Телефон или email", { exact: true })).toBeEditable();
   await expect(page.locator(".login-form-wrap")).toHaveCSS("transform", "none");
   if (test.info().project.name === "desktop") {
     await expect(page.locator(".login-flow-center")).toHaveCSS(
@@ -208,7 +208,7 @@ test("login: autofill keeps the same surface across the whole field", async ({ p
   await open(page);
   const cdp = await page.context().newCDPSession(page); await cdp.send('DOM.enable'); await cdp.send('CSS.enable');
   const { root } = await cdp.send('DOM.getDocument');
-  for (const selector of ['#login-email', '#login-password']) {
+  for (const selector of ['#login-identifier', '#login-password']) {
     const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector });
     await cdp.send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: ['autofill'] });
     const colors = await page.locator(selector).evaluate(node => ({ autofill: node.matches(':autofill'), inset: getComputedStyle(node).webkitBoxShadow, surface: getComputedStyle(node.closest('.login-input')!).backgroundColor, overflow: getComputedStyle(node.closest('.login-input')!).overflow }));
